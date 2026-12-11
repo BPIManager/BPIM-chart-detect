@@ -31,14 +31,18 @@ export function analyzeChart(chart: ChartInput): ChartAnalysis {
   const p = prepare(chart);
   const { notes } = p;
   const denim = detectDenim(p);
+  const trill = detectTrill(p);
   const { stairs, doubleStairs } = detectStairs(p);
   const perNote: Partial<Record<ElementId, number[]>> = {
     chord: detectChord(p),
-    gachi: detectGachi(p),
+    gachi: detectGachi(
+      p,
+      trill.map((v, i) => v > 0 || denim[i]! > 0),
+    ),
     ...detectScratch(p),
     jack: detectJack(p),
     // デニム・二重階段としてすでに数えたノーツは、トリルに数えない
-    trill: detectTrill(p).map((v, i) => (doubleStairs[i]! > 0 || denim[i]! >= 1 ? 0 : v)),
+    trill: trill.map((v, i) => (doubleStairs[i]! > 0 || denim[i]! >= 1 ? 0 : v)),
     denim,
     stairs,
     doubleStairs,

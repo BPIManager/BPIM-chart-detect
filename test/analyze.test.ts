@@ -46,6 +46,10 @@ describe("ガチ押し", () => {
     const c = chart(seq(repeat([[1, 4], [2, 5], [3, 7], [1, 6]], 4)), { bpm: 120 });
     expect(analyzeChart(c).values.gachi[0]).toBeGreaterThan(0);
   });
+  it("交互に戻る 2 つ押しは、トリルやデニムなので数えない", () => {
+    expect(analyzeChart(chart(seq(repeat([[1, 4], 2], 8)), { bpm: 138 })).values.gachi[0]).toBe(0);
+    expect(analyzeChart(chart(seq(repeat([[4, 7], [3, 6]], 8)), { bpm: 138 })).values.gachi[0]).toBe(0);
+  });
   it("速すぎる 2 つ押しは数えない", () => {
     const c = chart(seq(repeat([[1, 4], [2, 5], [3, 7], [1, 6]], 4)), { bpm: 180 });
     expect(analyzeChart(c).values.gachi[0]).toBe(0);

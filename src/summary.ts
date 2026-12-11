@@ -41,6 +41,8 @@ const TOP_MEASURES = 8;
 const CHART_CUTS = 200;
 const MEASURE_CUTS = 100;
 const MAIN_MAX = 3;
+/** 主な要素の枠に入れない要素（配置の種類ではないため） */
+const NOT_MAIN: ReadonlySet<ElementId> = new Set(["peak"]);
 /** 主な要素とみなす、☆12 の譜面の中での位置（上位 12%）と強い小節の割合 */
 const MAIN_RANK = 88;
 const MAIN_SHARE = 0.15;
@@ -89,7 +91,7 @@ export function summarizeChart(analysis: ChartAnalysis, baseline: Baseline = BAS
   });
   const score = (s: ElementSummary) => (s.element === "jack" ? Math.max(s.average, s.strength) : s.average);
   rows
-    .filter((s) => s.share >= (MAIN_SHARE_BY_ELEMENT[s.element] ?? MAIN_SHARE) && score(s) >= MAIN_RANK)
+    .filter((s) => !NOT_MAIN.has(s.element) && s.share >= (MAIN_SHARE_BY_ELEMENT[s.element] ?? MAIN_SHARE) && score(s) >= MAIN_RANK)
     .sort((a, b) => score(b) - score(a) || b.share - a.share)
     .slice(0, MAIN_MAX)
     .forEach((s) => (s.main = true));

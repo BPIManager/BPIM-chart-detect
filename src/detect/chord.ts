@@ -15,11 +15,14 @@ const DENIM_SHORT_WEIGHT = 0.4;
 export const detectChord = ({ notes, events, eventOf }: Prepared): number[] =>
   notes.map((n, i) => (n.lane > 0 ? Math.max(events[eventOf[i]!]!.keys.size - 2, 0) : 0));
 
-/** ガチ押し: 2 つ以上の同時押しが、中くらいの速さで続く */
-export function detectGachi({ notes, events, eventOf, keyEvents }: Prepared): number[] {
+/**
+ * ガチ押し: 2 つ以上の同時押しが、中くらいの速さで続く。同じ形へ交互に戻るものは数えない
+ * @param alternating ノーツ → トリルかデニムの一部か
+ */
+export function detectGachi({ notes, events, eventOf, keyEvents }: Prepared, alternating: readonly boolean[]): number[] {
   const at = new Map(keyEvents.map((e, x) => [e, x]));
   const value = events.map((ev, e) => {
-    if (ev.keys.size < 2) return 0;
+    if (ev.keys.size < 2 || ev.notes.filter((i) => alternating[i]).length * 2 >= ev.notes.length) return 0;
     const gaps = [e > 0 ? ev.ms - events[e - 1]!.ms : null, e + 1 < events.length ? events[e + 1]!.ms - ev.ms : null].filter((g) => g !== null);
     if (!gaps.some((g) => g >= GACHI_MIN && g <= GACHI_MAX) || gaps.some((g) => g < GACHI_MIN - GACHI_MARGIN)) return 0;
     const x = at.get(e)!;

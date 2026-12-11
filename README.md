@@ -41,7 +41,7 @@ analysis.notes.jack;         // indexes of the notes counted as jacks, for highl
 | `density` | 物量 | Notes per second |
 | `peak` | ピーク | The densest 0.35 seconds |
 | `chord` | 同時押し | Chords of 3 or more keys |
-| `gachi` | ガチ押し | Chords of 2 or more keys repeated every 105–150 ms, where they make up the measure |
+| `gachi` | ガチ押し | Chords of 2 or more keys repeated every 105–150 ms, where they make up the measure. Chords that alternate back and forth count as trills or denim instead |
 | `scratch` | 皿 | Scratches per second |
 | `scratchMix` | 皿複合 | Keys within 70 ms of a scratch, or held under a BSS |
 | `jack` | 縦連 | The same key again as the next key event, within 200 ms |
