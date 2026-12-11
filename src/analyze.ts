@@ -73,11 +73,11 @@ export function analyzeChart(chart: ChartInput): ChartAnalysis {
 function detectPresses(p: Prepared) {
   const denim = detectDenim(p);
   const trill = detectTrill(p);
-  const { stairs, doubleStairs } = detectStairs(p);
   const gachi = detectGachi(
     p,
     trill.map((v, i) => v > 0 || denim[i]! > 0),
   );
+  const { stairs, doubleStairs, doubleFast } = detectStairs(p, denim, gachi);
   return {
     chord: detectChord(p),
     gachi,
@@ -90,7 +90,7 @@ function detectPresses(p: Prepared) {
     doubleStairs,
     zure: detectZure(p),
     // 速い階段としてすでに数えたノーツは、ディレイに数えない
-    delay: detectDelay(p).map((v, i) => (stairs[i]! > 1 ? 0 : v)),
+    delay: detectDelay(p).map((v, i) => (stairs[i]! > 1 ? 0 : Math.max(v, doubleFast[i]!))),
   };
 }
 

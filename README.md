@@ -47,14 +47,14 @@ analysis.notes.jack;         // indexes of the notes counted as jacks, for highl
 | `jack` | 縦連 | The same key again as the next key event, within 130 ms |
 | `trill` | トリル | The same two keys alternating 6 or more times, where they are at least half of the notes |
 | `denim` | デニム | Two chords that share no keys, alternating |
-| `stairs` | 階段 | Single keys moving one way to the neighbouring key, 4 or more times. Steps under 45 ms count as `delay` instead |
-| `doubleStairs` | 二重階段 | Two stairs at the same time, at 115 ms a step or faster |
+| `stairs` | 階段 | Single keys moving one way to the neighbouring key, 4 or more times. Steps under 45 ms count as `delay` instead. Swaying between two chords (`denim`) or chords at a medium speed (`gachi`) are not stairs |
+| `doubleStairs` | 二重階段 | Two stairs at the same time, at 60 to 115 ms a step. A short one on its own is a fill and does not count |
 | `charge` | CN | The three below combined. Counts what happens around charge notes, not how many there are |
 | `chargeMix` | CN：絡み | Keys and scratches hit while holding a charge note |
 | `chargeMulti` | CN：多重 | Notes hit while holding two or more |
 | `chargeStagger` | CN：時間差 | Charge notes pressed or released while another is held |
 | `zure` | ズレ | Two or three key hits far closer together than the rhythm around them |
-| `delay` | ディレイ | Notes off both the 16th and the triplet grid at uneven intervals, or streams finer than 16ths (55 ms or less) |
+| `delay` | ディレイ | Notes off both the 16th and the triplet grid at uneven intervals, streams finer than 16ths (55 ms or less), or two stairs at the same time under 60 ms a step |
 | `soflan` | ソフラン | BPM changes |
 
 `LANE_ORDER_ELEMENTS` lists the ones that RANDOM changes (jacks and scratches survive it, stairs do not).

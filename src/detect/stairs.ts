@@ -8,7 +8,14 @@ const STAIRS_LEN = 4;
 const STEP_TOLERANCE = 0.25;
 /** 二重階段の 1 段の間隔（ms）の平均の上限。これより遅いものは、ただの同時押しの並び */
 const DOUBLE_STEP_MAX = 115;
-/** 速い階段（2 つ飛ばしまで認める） */
+/** 1 回きりの二重階段とみなす段数と、次の二重階段までの間隔（ms）。おかずなので、二重階段に数えない */
+const LONE_LEN = 4;
+const LONE_GAP = 2000;
+/** 並びのうちこの割合以上がデニムなら、行き来しているだけで階段ではない */
+const DENIM_SHARE = 0.8;
+/** 並びのうちこの割合以上がガチ押しなら、同時押しの中に階段の形が見えるだけで階段ではない */
+const GACHI_SHARE = 0.5;
+/** 速い階段（2 つ飛ばしまで認める）。二重階段がこれより速いと、ディレイになる */
 const FAST_MAX = 60;
 const FAST_WEIGHT = 2.3;
 
@@ -50,23 +57,38 @@ function findRuns({ events, keyEvents }: Prepared): Run[] {
   return runs.sort((a, b) => a.from - b.from);
 }
 
-/** 階段と二重階段 */
-export function detectStairs(p: Prepared) {
+/**
+ * 階段と二重階段。doubleFast は、速すぎてディレイになる二重階段
+ * @param denim ノーツ → デニムの強さ
+ * @param gachi ノーツ → ガチ押しの強さ
+ */
+export function detectStairs(p: Prepared, denim: readonly number[], gachi: readonly number[]) {
   const { notes, events, keyEvents } = p;
   const stairs = notes.map(() => 0);
   const doubleStairs = notes.map(() => 0);
+  const doubleFast = notes.map(() => 0);
   const noteAt = (x: number, lane: number) => events[keyEvents[x]!]!.notes.findLast((i) => notes[i]!.lane === lane);
   const mark = (out: number[], x: number, lane: number, w: number) => {
     const i = noteAt(x, lane);
     if (i !== undefined) out[i] = w;
   };
   const keys = (x: number) => events[keyEvents[x]!]!.keys;
-  const runs = findRuns(p);
+  const msAt = (x: number) => events[keyEvents[x]!]!.ms;
+  /** 並びのうち、test に当てはまるノーツを含むイベントの割合 */
+  const share = ({ from, to }: Run, test: (note: number) => boolean) => keyEvents.slice(from, to + 1).filter((e) => events[e]!.notes.some(test)).length / (to - from + 1);
+  /** 同時押しの形のまま、まるごと隣へ動く */
+  const slides = ({ from, to, dir }: Run) =>
+    keyEvents.slice(from + 1, to + 1).every((_, k) => {
+      const [a, b] = [keys(from + k), keys(from + k + 1)];
+      return a.size >= 2 && a.size === b.size && [...a].every((l) => b.has(l + dir));
+    });
+  const runs = findRuns(p).filter((r) => slides(r) || share(r, (i) => denim[i]! >= 1) < DENIM_SHARE);
   for (const r of runs) {
-    if (r.to - r.from + 1 < STAIRS_LEN) continue;
+    if (r.to - r.from + 1 < STAIRS_LEN || share(r, (i) => gachi[i]! > 0) >= GACHI_SHARE) continue;
     for (let x = r.from; x <= r.to; x++) mark(stairs, x, laneAt(r, x), 1);
   }
   // 二重階段: 2 つの階段が同時に動く。左右対称は 4 回以上、同じ向きは 3 回以上（3 回なら 2 つ押しだけのとき）
+  const pairs: { from: number; to: number; step: number; runs: Run[] }[] = [];
   runs.forEach((a, i) => {
     for (const b of runs.slice(i + 1)) {
       if (b.from > a.to) break;
@@ -77,15 +99,23 @@ export function detectStairs(p: Prepared) {
       if (len < (sameDir ? 3 : 4)) continue;
       if (sameDir && laneAt(a, hi) === laneAt(b, hi)) continue;
       const xs = Array.from({ length: len }, (_, k) => lo + k);
-      if ((events[keyEvents[hi]!]!.ms - events[keyEvents[lo]!]!.ms) / (len - 1) > DOUBLE_STEP_MAX) continue;
+      const step = (msAt(hi) - msAt(lo)) / (len - 1);
+      if (step > DOUBLE_STEP_MAX) continue;
       // 3 つ押しどうしの交互（135・246）は、階段に見えるが動いていない
       if (xs.slice(2).some((x) => common(keys(x), keys(x - 2)).length >= (sameDir ? 2 : 3))) continue;
       if (len < 4 && !xs.every((x) => events[keyEvents[x]!]!.keys.size === 2)) continue;
-      for (const x of xs) for (const r of [a, b]) mark(doubleStairs, x, laneAt(r, x), 1);
+      pairs.push({ from: lo, to: hi, step, runs: [a, b] });
     }
   });
+  for (const a of pairs) {
+    const fast = a.step < FAST_MAX;
+    const near = pairs.some((b) => (b.from !== a.from || b.to !== a.to) && msAt(b.from) - msAt(a.to) < LONE_GAP && msAt(a.from) - msAt(b.to) < LONE_GAP);
+    if (!fast && !near && a.to - a.from + 1 <= LONE_LEN) continue;
+    for (let x = a.from; x <= a.to; x++) for (const r of a.runs) mark(fast ? doubleFast : doubleStairs, x, laneAt(r, x), 1);
+  }
   markFast(p, (x, lane) => mark(stairs, x, lane, FAST_WEIGHT));
-  return { stairs, doubleStairs };
+  // 二重階段やディレイとして数えたノーツは、階段に数えない
+  return { stairs: stairs.map((v, i) => (doubleStairs[i]! > 0 || doubleFast[i]! > 0 ? 0 : v)), doubleStairs, doubleFast };
 }
 
 /** 速い階段: 1 つずつの鍵盤が、同じ向きに 1〜2 つずつ 4 回以上動く */

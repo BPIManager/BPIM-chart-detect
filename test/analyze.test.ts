@@ -48,7 +48,28 @@ describe("階段・二重階段", () => {
     expect(hits(chart(seq([1, 2, 3, 5])), "stairs")).toBe(0);
   });
   it("2 つの階段が同時に動くものを、二重階段とする", () => {
-    expect(hits(chart(seq([[1, 3], [2, 4], [3, 5], [4, 6]])), "doubleStairs")).toBe(8);
+    const c = chart(seq([[1, 3], [2, 4], [3, 5], [4, 6], [5, 7]]));
+    expect(hits(c, "doubleStairs")).toBe(10);
+    expect(hits(c, "stairs")).toBe(0);
+  });
+  it("短い二重階段が 1 回出るだけなら、数えない", () => {
+    expect(hits(chart(seq([[1, 3], [2, 4], [3, 5], [4, 6]])), "doubleStairs")).toBe(0);
+    expect(hits(chart(seq([[1, 3], [2, 4], [3, 5], [4, 6], [1, 3], [2, 4], [3, 5], [4, 6]])), "doubleStairs")).toBe(16);
+  });
+  it("押す鍵盤が少し変わっても、行き来しているだけのデニムは階段ではない", () => {
+    const c = chart(seq([[3, 5, 7], [4, 6], [1, 5, 7], [4, 6], [3, 5, 7], [2, 4, 6], [3, 5], [1, 4, 6]]));
+    expect(hits(c, "denim")).toBeGreaterThan(0);
+    expect(hits(c, "stairs")).toBe(0);
+    expect(hits(c, "doubleStairs")).toBe(0);
+  });
+  it("速すぎる二重階段は、ディレイとする", () => {
+    const c = chart(seq([[1, 4], [2, 5], [3, 6], [4, 7]], { step: 4 }), { bpm: 134 });
+    expect(hits(c, "doubleStairs")).toBe(0);
+    expect(hits(c, "stairs")).toBe(0);
+    expect(hits(c, "delay")).toBe(8);
+  });
+  it("ガチ押しの中に見える階段の形は、数えない", () => {
+    expect(hits(chart(seq([[1, 4], [2, 5], [3, 6], [5, 7], [1, 6], [3, 5], [4, 7], [3, 6]]), { bpm: 134 }), "stairs")).toBe(0);
   });
   it("3 つ押しどうしの交互は、二重階段ではない", () => {
     expect(hits(chart(seq(repeat([[1, 3, 5], [2, 4, 6]], 4))), "doubleStairs")).toBe(0);
