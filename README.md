@@ -47,7 +47,7 @@ analysis.notes.jack;         // indexes of the notes counted as jacks, for highl
 | `jack` | 縦連 | The same key again as the next key event, within 130 ms. Two in a row counts only a little |
 | `trill` | トリル | The same two keys alternating 6 or more times, where they are at least half of the notes |
 | `denim` | 二重トリル・デニム | Chords of 2 or more keys going A, B, A, B without sharing a key. Not counted as `trill` or `delay` |
-| `stairs` | 階段 | Single keys moving one way to the neighbouring key, 4 or more times. Steps under 45 ms count as `delay` instead. Swaying between two chords or chords at a medium speed (`gachi`) are not stairs, nor are stairs buried in other notes |
+| `stairs` | 階段 | Single keys moving one way to the neighbouring key, 4 or more times. Steps under 45 ms count as `delay` instead. Swaying between two chords or chords at a medium speed (`gachi`) are not stairs, nor are stairs buried in other notes. Fast stairs (45–75 ms a step, 6 steps or more) with other keys mixed in do count, and count more |
 | `doubleStairs` | 二重階段 | Two stairs at the same time, at 60 to 115 ms a step. A short one on its own is a fill and does not count |
 | `charge` | CN | The three below combined. Counts what happens around charge notes, not how many there are |
 | `chargeMix` | CN：絡み | Keys and scratches hit while holding a charge note |
@@ -67,7 +67,7 @@ Raw values have a different unit for each element, so they are ranked against ev
 - **Measures** (`rankMeasures`): 0–100 among all ☆12 measures. `STRONG` (85, the top 15%) and above counts as strong.
   Elements that appear in few measures (`SPARSE_ELEMENTS`) are ranked among the measures that have them.
 - **Charts** (`summarizeChart`): `strength` ranks the chart's 8 strongest measures, `average` ranks the whole chart, and
-  `share` is the fraction of strong measures. `main` marks up to three elements the chart is about (none if nothing stands out).
+  `share` is the fraction of strong measures (for `trill`, `denim` and `stairs`, dense and especially hard measures count more). `main` marks up to three elements the chart is about (none if nothing stands out).
 
 ☆10 and ☆11 charts are ranked on the same ☆12 scale, so a ☆11 chart at `strength` 97 really is as jack-heavy as a ☆12.
 

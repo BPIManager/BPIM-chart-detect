@@ -1,6 +1,6 @@
 {
   "name": "@bpim/chart-detect",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Find what makes a beatmania IIDX chart hard, and where: jacks, trills, stairs, scratches, charge notes and more, per measure. Zero runtime dependencies.",
   "keywords": [
     "beatmania",
