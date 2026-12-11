@@ -3,6 +3,7 @@ import { detectChord, detectDenim, detectGachi } from "./detect/chord";
 import { detectJack, detectTrill } from "./detect/repeat";
 import { detectDelay, detectZure } from "./detect/rhythm";
 import { detectScratch } from "./detect/scratch";
+import { detectSoflan } from "./detect/soflan";
 import { detectStairs } from "./detect/stairs";
 import { ELEMENTS, NOTE_ELEMENTS, type ElementId } from "./elements";
 import { prepare, type Prepared } from "./prepare";
@@ -45,18 +46,18 @@ export function analyzeChart(chart: ChartInput): ChartAnalysis {
   const measures = Object.keys(chart.measureLens).map(Number).filter((m) => m >= 1 && m <= last).sort((a, b) => a - b);
   const byMeasure = Map.groupBy(notes.keys(), (i) => notes[i]!.measure);
   const isPress = new Set(pressed);
-  const tempo = tempoOf(chart, p);
+  const soflan = detectSoflan(chart, q);
+  pressed.forEach((i, x) => ((perNote.soflan ??= notes.map(() => 0))[i] = soflan[x]!));
   const values = Object.fromEntries(ELEMENTS.map((e) => [e, [] as number[]])) as Record<ElementId, number[]>;
   for (const m of measures) {
     const ids = byMeasure.get(m) ?? [];
     const presses = ids.filter((i) => isPress.has(i));
     const start = chart.measureMs[m]!;
-    const end = chart.measureMs[m + 1] ?? start + ((chart.measureLens[m]! / 32) * 60000) / tempo.main;
+    const end = chart.measureMs[m + 1] ?? start + ((chart.measureLens[m]! / 32) * 60000) / (chart.tempo.bpm.at(-1) ?? 120);
     const sec = Math.max((end - start) / 1000, 0.2);
     for (const e of ELEMENTS) {
       if (e === "density") values[e].push(presses.length / sec);
       else if (e === "peak") values[e].push(peak(presses.map((i) => notes[i]!.ms)));
-      else if (e === "soflan") values[e].push(ids.length > 0 ? tempo.change(ids, start, end) : 0);
       else if (e === "gachi") values[e].push(gachiValue(p, perNote.gachi!, ids));
       else values[e].push(ids.reduce((s, i) => s + perNote[e]![i]!, 0) / sec);
     }
@@ -108,23 +109,4 @@ function gachiValue({ events, eventOf }: Prepared, hit: number[], ids: number[])
   const on = new Set(ids.filter((i) => hit[i]! > 0).map((i) => eventOf[i]!));
   if (on.size < GACHI_EVENTS || on.size / all.size < GACHI_SHARE) return 0;
   return [...on].reduce((s, e) => s + events[e]!.keys.size - 1, 0) / all.size;
-}
-
-/** 基準の BPM（いちばん多くのノーツがある BPM）と、小節ごとの BPM の変化の大きさ */
-function tempoOf(chart: ChartInput, { notes }: Prepared) {
-  const { ms, bpm } = chart.tempo;
-  const bpmAt = notes.map((n) => {
-    let k = 0;
-    while (k + 1 < ms.length && ms[k + 1]! <= n.ms + 0.5) k++;
-    return bpm[k] ?? 120;
-  });
-  const count = [...Map.groupBy(bpmAt, (b) => b)].map(([b, g]) => ({ b, n: g.length })).sort((a, b) => b.n - a.n || a.b - b.b);
-  const main = count[0]?.b ?? 120;
-  const log = (a: number, b: number) => Math.abs(Math.log2(Math.max(a, 1) / Math.max(b, 1)));
-  const change = (ids: number[], start: number, end: number) => {
-    const dev = ids.reduce((s, i) => s + log(bpmAt[i]!, main), 0) / ids.length;
-    const steps = ms.map((t, k) => (k > 0 && t >= start - 500 && t < end ? log(bpm[k]!, bpm[k - 1]!) : 0));
-    return dev * 0.5 + Math.max(0, ...steps);
-  };
-  return { main, change };
 }
