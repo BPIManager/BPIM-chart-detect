@@ -41,11 +41,12 @@ analysis.notes.jack;         // indexes of the notes counted as jacks, for highl
 | `density` | 物量 | Notes per second, not counting charge note releases |
 | `peak` | ピーク | The densest 0.35 seconds |
 | `chord` | 同時押し | Chords of 3 or more keys |
-| `gachi` | ガチ押し | Chords of 2 or more keys every 107–145 ms, 4 or more in a row. Between 113 and 135 ms, thick chords with single keys in between count too. Chords that alternate back and forth count as trills instead |
+| `gachi` | ガチ押し | Chords of 2 or more keys every 107–145 ms, 4 or more in a row (6 for mostly 2-key chords, 12 if faster than 110 ms). Between 113 and 135 ms, thick chords with single keys in between count too. Chords that alternate back and forth count as trills instead |
 | `scratch` | 皿 | Scratches per second |
 | `scratchMix` | 皿複合 | Keys within 110 ms of a scratch (closer counts more), or hit during a BSS |
 | `jack` | 縦連 | The same key again as the next key event, within 130 ms. Two in a row counts only a little |
 | `trill` | トリル | The same two keys alternating 6 or more times, where they are at least half of the notes |
+| `denim` | 二重トリル・デニム | Chords of 2 or more keys going A, B, A, B without sharing a key. Not counted as `trill` or `delay` |
 | `stairs` | 階段 | Single keys moving one way to the neighbouring key, 4 or more times. Steps under 45 ms count as `delay` instead. Swaying between two chords or chords at a medium speed (`gachi`) are not stairs, nor are stairs buried in other notes |
 | `doubleStairs` | 二重階段 | Two stairs at the same time, at 60 to 115 ms a step. A short one on its own is a fill and does not count |
 | `charge` | CN | The three below combined. Counts what happens around charge notes, not how many there are |
@@ -53,7 +54,7 @@ analysis.notes.jack;         // indexes of the notes counted as jacks, for highl
 | `chargeMulti` | CN：多重 | Notes hit while holding two or more |
 | `chargeStagger` | CN：時間差 | Charge notes pressed or released while another is held |
 | `zure` | ズレ | Two or three key hits far closer together than the rhythm around them |
-| `delay` | ディレイ | Notes off both the 16th and the triplet grid at uneven intervals, streams finer than 16ths (55 ms or less), or two stairs at the same time under 60 ms a step |
+| `delay` | ディレイ | Notes off both the 16th and the triplet grid at uneven intervals, streams finer than 16ths (55 ms or less; 67 ms for 32nds), or two stairs at the same time under 60 ms a step |
 | `soflan` | ソフラン | BPM changes |
 
 `LANE_ORDER_ELEMENTS` lists the ones that RANDOM changes (jacks and scratches survive it, stairs do not).

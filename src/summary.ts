@@ -45,11 +45,19 @@ const MAIN_MAX = 3;
 const NOT_MAIN: ReadonlySet<ElementId> = new Set(["peak"]);
 /** 主な要素とみなす、☆12 の譜面の中での位置（average と strength の平均）と強い小節の割合 */
 const MAIN_RANK = 83;
-/** 短く混ざるだけでも位置が高くなる要素は、位置の条件をきびしくする */
-const MAIN_RANK_BY_ELEMENT: Partial<Record<ElementId, number>> = { doubleStairs: 94 };
+/** 二重階段は短く混ざるだけでも位置が高くなるので、強い小節が少ないほど位置の条件をきびしくする */
+const mainRank = ({ element, share }: ElementSummary) => (element === "doubleStairs" ? 96 - 20 * share : MAIN_RANK);
 const MAIN_SHARE = 0.11;
 /** 固まって出ることが多い要素は、強い小節の割合の条件をゆるめる */
-const MAIN_SHARE_BY_ELEMENT: Partial<Record<ElementId, number>> = { jack: 0.05, charge: 0.1, doubleStairs: 0.065, gachi: 0.08, soflan: 0.055 };
+const MAIN_SHARE_BY_ELEMENT: Partial<Record<ElementId, number>> = { jack: 0.08, charge: 0.1, doubleStairs: 0.065, stairs: 0.065, gachi: 0.08, soflan: 0.055 };
+
+/** 強い小節がこれだけ多ければ、位置が少し低くても主な要素とみなす */
+const WIDE_SHARE = 0.22;
+const WIDE_RANK = 70;
+/** 主な要素を選ぶときに、強い小節の割合を位置に足す重み */
+const SHARE_WEIGHT = 30;
+/** 皿複合の値が皿の値のこの倍数以上なら、皿のほとんどに鍵盤が付く譜面とみなす */
+const MIX_RATIO = 1.6;
 
 const mean = (xs: readonly number[]) => (xs.length > 0 ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 const topMean = (xs: readonly number[]) => mean([...xs].sort((a, b) => b - a).slice(0, TOP_MEASURES));
@@ -92,12 +100,16 @@ export function summarizeChart(analysis: ChartAnalysis, baseline: Baseline = BAS
     };
   });
   const score = (s: ElementSummary) => (s.average + s.strength) / 2;
+  const order = (s: ElementSummary) => score(s) + s.share * SHARE_WEIGHT;
+  const isMain = (s: ElementSummary) =>
+    (s.share >= (MAIN_SHARE_BY_ELEMENT[s.element] ?? MAIN_SHARE) && score(s) >= mainRank(s)) || (s.share >= WIDE_SHARE && score(s) >= WIDE_RANK);
   const picked: ElementSummary[] = [];
-  for (const s of rows
-    .filter((s) => !NOT_MAIN.has(s.element) && s.share >= (MAIN_SHARE_BY_ELEMENT[s.element] ?? MAIN_SHARE) && score(s) >= (MAIN_RANK_BY_ELEMENT[s.element] ?? MAIN_RANK))
-    .sort((a, b) => score(b) - score(a) || b.share - a.share)) {
+  for (const s of rows.filter((s) => !NOT_MAIN.has(s.element) && isMain(s)).sort((a, b) => order(b) - order(a))) {
     if (picked.length < MAIN_MAX) picked.push(s);
   }
+  // 皿のほとんどに鍵盤が付く譜面は、皿ではなく皿複合とする
+  const [scratch, mix] = [picked.findIndex((s) => s.element === "scratch"), rows.find((s) => s.element === "scratchMix")!];
+  if (scratch >= 0 && !picked.includes(mix) && mean(analysis.values.scratchMix) >= mean(analysis.values.scratch) * MIX_RATIO) picked[scratch] = mix;
   picked.forEach((s) => (s.main = true));
   return rows;
 }

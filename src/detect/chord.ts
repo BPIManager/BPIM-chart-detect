@@ -7,6 +7,11 @@ const GACHI_MAX = 145;
 const GACHI_MARGIN = 1;
 /** 同時押しがこの数だけ途切れずに続けば、ガチ押しとみなす */
 const GACHI_LEN = 4;
+/** 2 つ押しばかり（平均の個数が GACHI_RUN_THICK 未満）の並びと、間隔が GACHI_FAST（ms）より速い並びは、もっと長く続くときだけ */
+const GACHI_RUN_THICK = 2.4;
+const GACHI_LEN_THIN = 6;
+const GACHI_FAST = 110;
+const GACHI_LEN_FAST = 12;
 /** これより遅い所は、途切れずに続くものだけを数える。同じ鍵盤を続けて押すものは、途切れたとみなす */
 const GACHI_SLOW = 135;
 /** 前後この数のイベントの、半分以上が 2 つ押し以上で、平均の個数が GACHI_THICK 以上なら、1 つ押しが混ざってもよい */
@@ -14,9 +19,9 @@ const GACHI_WINDOW = 4;
 const GACHI_THICK = 2;
 /** 1 つ押しが混ざるときの、間隔（ms）の下限。これより速いと、交互に叩く形になる */
 const GACHI_LOOSE_MIN = 113;
-/** デニムの A から次の A までの長さ（ms） */
-const DENIM_MAX = 340;
-const DENIM_SHORT_WEIGHT = 0.4;
+/** 二重トリルの A から次の A までの長さ（ms）。これより遅い、行き来するだけの並びは SWAY_MAX まで */
+const DENIM_MAX = 260;
+const SWAY_MAX = 340;
 
 /** 12 分・24 分の位置は 1/128 小節に丸められているので、元の位置に戻してから間隔（ms）を測る */
 const TRIPLET = 16 / 3;
@@ -47,7 +52,10 @@ export function detectGachi({ notes, events, eventOf, keyEvents }: Prepared, alt
     if (!linked(x)) continue;
     let y = x;
     while (linked(y + 1)) y++;
-    if (y - x + 2 >= GACHI_LEN) for (let q = x - 1; q <= y; q++) hit.add(keyEvents[q]!);
+    const len = y - x + 2;
+    const thick = keyEvents.slice(x - 1, y + 1).reduce((n, e) => n + events[e]!.keys.size, 0) / len >= GACHI_RUN_THICK;
+    const fast = gapMs(ev(x - 1), ev(y)) / (len - 1) < GACHI_FAST;
+    if (len >= (fast ? GACHI_LEN_FAST : thick ? GACHI_LEN : GACHI_LEN_THIN)) for (let q = x - 1; q <= y; q++) hit.add(keyEvents[q]!);
     x = y;
   }
   keyEvents.forEach((e, x) => {
@@ -62,22 +70,26 @@ export function detectGachi({ notes, events, eventOf, keyEvents }: Prepared, alt
   return notes.map((n, i) => (n.lane > 0 ? value[eventOf[i]!]! : 0));
 }
 
-/** デニム: 2 つ以上の同時押しが、A・B・A・B と重ならずに交互に来る。A・B・A で終わるものは軽く数える */
-export function detectDenim({ notes, events, eventOf, keyEvents }: Prepared): number[] {
+/** 二重トリル・デニム: 2 つ以上の同時押しが、A・B・A・B と重ならずに速く交互に来る */
+export const detectDenim = (p: Prepared): number[] => alternations(p, DENIM_MAX);
+
+/** 遅いものも含めた、2 つ以上の同時押しの行き来。ガチ押しや階段から除くために使う */
+export const detectSway = (p: Prepared): number[] => alternations(p, SWAY_MAX);
+
+function alternations({ notes, events, eventOf, keyEvents }: Prepared, max: number): number[] {
   const ev = (x: number) => events[keyEvents[x]!]!;
   const back = (x: number) =>
     common(ev(x).keys, ev(x - 2).keys).length >= 2 &&
     ev(x - 1).keys.size >= 2 &&
     disjoint(ev(x).keys, ev(x - 1).keys) &&
     disjoint(ev(x - 2).keys, ev(x - 1).keys) &&
-    ev(x).ms - ev(x - 2).ms <= DENIM_MAX;
+    ev(x).ms - ev(x - 2).ms <= max;
   const value = events.map(() => 0);
   for (let x = 2; x < keyEvents.length; x++) {
     if (!back(x)) continue;
     let y = x;
     while (y + 1 < keyEvents.length && back(y + 1)) y++;
-    const w = y > x ? 1 : DENIM_SHORT_WEIGHT;
-    for (let q = x - 2; q <= y; q++) value[keyEvents[q]!] = Math.max(value[keyEvents[q]!]!, w);
+    if (y > x) for (let q = x - 2; q <= y; q++) value[keyEvents[q]!] = 1;
     x = y;
   }
   return notes.map((n, i) => (n.lane > 0 ? value[eventOf[i]!]! : 0));

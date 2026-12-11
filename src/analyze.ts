@@ -1,5 +1,5 @@
 import { detectCharge } from "./detect/charge";
-import { detectChord, detectDenim, detectGachi } from "./detect/chord";
+import { detectChord, detectDenim, detectGachi, detectSway } from "./detect/chord";
 import { detectJack, detectTrill } from "./detect/repeat";
 import { detectDelay, detectZure } from "./detect/rhythm";
 import { detectScratch } from "./detect/scratch";
@@ -73,24 +73,26 @@ export function analyzeChart(chart: ChartInput): ChartAnalysis {
 /** 打鍵の並びから見つける要素（CN 以外） */
 function detectPresses(p: Prepared) {
   const denim = detectDenim(p);
+  const sway = detectSway(p);
   const trill = detectTrill(p);
   const gachi = detectGachi(
     p,
-    trill.map((v, i) => v > 0 || denim[i]! >= 1),
+    trill.map((v, i) => v > 0 || sway[i]! > 0),
   );
-  const { stairs, doubleStairs, doubleFast } = detectStairs(p, denim, gachi);
+  const { stairs, doubleStairs, doubleFast } = detectStairs(p, sway, gachi);
   return {
     chord: detectChord(p),
     gachi,
     ...detectScratch(p),
     jack: detectJack(p),
-    // 二重階段としてすでに数えたノーツは、トリルに数えない
-    trill: trill.map((v, i) => (doubleStairs[i]! > 0 ? 0 : v)),
+    // 二重階段や二重トリルとしてすでに数えたノーツは、トリルに数えない
+    trill: trill.map((v, i) => (doubleStairs[i]! > 0 || denim[i]! > 0 ? 0 : v)),
+    denim: denim.map((v, i) => (doubleStairs[i]! > 0 ? 0 : v)),
     stairs,
     doubleStairs,
     zure: detectZure(p),
-    // 速い階段としてすでに数えたノーツは、ディレイに数えない
-    delay: detectDelay(p).map((v, i) => (stairs[i]! > 1 ? 0 : Math.max(v, doubleFast[i]!))),
+    // 速い階段や二重トリルとしてすでに数えたノーツは、ディレイに数えない
+    delay: detectDelay(p).map((v, i) => (stairs[i]! > 1 || denim[i]! > 0 ? 0 : Math.max(v, doubleFast[i]!))),
   };
 }
 

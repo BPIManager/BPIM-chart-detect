@@ -32,8 +32,16 @@ describe("トリル", () => {
     expect(hits(chart(seq([[1, 4, 7], [2, 4], [1, 5, 7], [2, 6], [1, 4], [2, 5], [1, 4, 6]])), "trill")).toBe(0);
     expect(hits(chart(seq([[1, 5], [3, 6], [1, 7], [2, 5], [1, 4], [3, 6]])), "trill")).toBe(0);
   });
-  it("2 つ押しどうしの交互も、トリルとする", () => {
-    expect(hits(chart(seq(repeat([[1, 3], [2, 5]], 4))), "trill")).toBe(16);
+  it("間に飾りのノーツが入っても、同じ間隔で続く交互はトリルとする", () => {
+    const c = chart([...seq(repeat([2, 6], 4)), { at: 18, lanes: [4] }, { at: 42, lanes: [4] }]);
+    expect(hits(c, "trill")).toBe(8);
+  });
+  it("2 つ押しどうしの交互は、トリルではなく二重トリルとする", () => {
+    const c = chart(seq(repeat([[1, 3], [2, 5]], 4)));
+    expect(hits(c, "denim")).toBe(16);
+    expect(hits(chart(seq(repeat([[1, 3], [2, 5]], 4), { step: 16 }), { bpm: 180 }), "denim")).toBe(0);
+    expect(hits(c, "trill")).toBe(0);
+    expect(hits(c, "delay")).toBe(0);
   });
 });
 
@@ -71,6 +79,10 @@ describe("階段・二重階段", () => {
   });
   it("3 つ押しどうしの交互は、二重階段ではない", () => {
     expect(hits(chart(seq(repeat([[1, 3, 5], [2, 4, 6]], 4))), "doubleStairs")).toBe(0);
+  });
+  it("2 つ押しが向きを変えながら隣へ動き続けるものも、二重階段とする", () => {
+    expect(hits(chart(seq([[2, 5], [3, 6], [4, 7], [3, 6], [1, 2, 5]])), "doubleStairs")).toBe(10);
+    expect(hits(chart(seq(repeat([[2, 5], [3, 6]], 4))), "doubleStairs")).toBe(0);
   });
   it("遅いものは、二重階段ではない", () => {
     expect(hits(chart(seq([[1, 3], [2, 4], [3, 5], [4, 6]], { step: 16 }), { bpm: 225 }), "doubleStairs")).toBe(0);
@@ -121,6 +133,9 @@ describe("ズレ・ディレイ", () => {
   it("まわりより十分に狭い 2 個を、ズレとする", () => {
     expect(hits(chart(zure), "zure")).toBe(16);
   });
+  it("16 分の間隔は、まわりが空いていてもズレではない", () => {
+    expect(hits(chart(Array.from({ length: 8 }, (_, i) => [{ at: i * 40, lanes: [1] }, { at: i * 40 + 8, lanes: [5] }]).flat()), "zure")).toBe(0);
+  });
   it("CN の押し離しは、ズレではない", () => {
     const c = chart(
       zure.filter((z) => z.lanes[0] === 1),
@@ -141,6 +156,9 @@ describe("24 分の刻み", () => {
   const stream = (lanes: number[], bpm = 204) => chart(lanes.map((lane, i) => ({ at: Math.floor((i * 16) / 3), lanes: [lane] })), { bpm });
   it("速く続くものは、ディレイとする", () => {
     expect(hits(stream(repeat([7, 5, 3, 6, 4, 2], 4)), "delay")).toBeGreaterThan(12);
+  });
+  it("32 分の均等な刻みも、ディレイとする", () => {
+    expect(hits(chart(seq(repeat([1, 4, 2, 6, 3, 7], 4), { step: 4 }), { bpm: 115 }), "delay")).toBe(24);
   });
   it("階段として数えたものは、ディレイに数えない", () => {
     expect(hits(stream(repeat([1, 2, 3, 4, 5, 6], 4)), "delay")).toBe(0);

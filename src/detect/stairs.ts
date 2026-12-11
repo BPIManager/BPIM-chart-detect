@@ -8,6 +8,8 @@ const STAIRS_LEN = 4;
 const STEP_TOLERANCE = 0.25;
 /** 二重階段の 1 段の間隔（ms）の平均の上限。これより遅いものは、ガチ押しか、ただの同時押しの並び */
 const DOUBLE_STEP_MAX = 100;
+/** 2 つ押しの形が、向きを変えながら 1 つずつ隣へ動き続ける回数。これ以上なら二重階段とみなす */
+const SLIDE_LEN = 4;
 /** 1 回きりの二重階段とみなす段数と、次の二重階段までの間隔（ms）。おかずなので、二重階段に数えない */
 const LONE_LEN = 4;
 const LONE_GAP = 2000;
@@ -20,8 +22,14 @@ const VISIBLE_SHARE = 0.6;
 /** 速い階段（2 つ飛ばしまで認める）。二重階段がこれより速いと、ディレイになる */
 const FAST_MAX = 60;
 const FAST_WEIGHT = 2.3;
+/** 1 つずつの鍵盤で続く階段の、この間隔（ms）までを速い階段とみなす */
+const FAST_SINGLE_MAX = 72;
+/** 速い階段がこの段数以上続く（折り返してもよい）ときの重み */
+const SPIRAL_LEN = 12;
+const SPIRAL_WEIGHT = 5;
 
 /** 1 段ずつ隣へ動くひと続き。from〜to は鍵盤イベントの並びの番号、lane は to の鍵盤 */
+type Span = { from: number; to: number };
 type Run = { from: number; to: number; lane: number; dir: number };
 
 const laneAt = (r: Run, x: number) => r.lane - r.dir * (r.to - x);
@@ -77,7 +85,7 @@ export function detectStairs(p: Prepared, denim: readonly number[], gachi: reado
   const keys = (x: number) => events[keyEvents[x]!]!.keys;
   const msAt = (x: number) => events[keyEvents[x]!]!.ms;
   /** 並びのうち、test に当てはまるノーツを含むイベントの割合 */
-  const share = ({ from, to }: Run, test: (note: number) => boolean) => keyEvents.slice(from, to + 1).filter((e) => events[e]!.notes.some(test)).length / (to - from + 1);
+  const share = ({ from, to }: Span, test: (note: number) => boolean) => keyEvents.slice(from, to + 1).filter((e) => events[e]!.notes.some(test)).length / (to - from + 1);
   /** 階段の所にある鍵盤のうち、階段になっているものの割合 */
   const visible = ({ from, to }: Run) => (to - from + 1) / keyEvents.slice(from, to + 1).reduce((n, e) => n + events[e]!.keys.size, 0);
   /** 同時押しの形のまま、まるごと隣へ動く */
@@ -118,20 +126,60 @@ export function detectStairs(p: Prepared, denim: readonly number[], gachi: reado
     if (!fast && !near && a.to - a.from + 1 <= LONE_LEN) continue;
     for (let x = a.from; x <= a.to; x++) for (const r of a.runs) mark(fast ? doubleFast : doubleStairs, x, laneAt(r, x), 1);
   }
-  markFast(p, (x, lane) => mark(stairs, x, lane, FAST_WEIGHT));
+  // 2 つ押しの形が、向きを変えながら隣へ動き続けるもの
+  for (const s of findSlides(p)) {
+    if (share(s, (i) => denim[i]! >= 1) >= DENIM_SHARE) continue;
+    for (let x = s.from; x <= s.to; x++) for (const lane of s.lanes[x - s.from]!) mark(doubleStairs, x, lane, 1);
+  }
+  markFast(p, (x, lane, w) => mark(stairs, x, lane, w));
   // 二重階段やディレイとして数えたノーツは、階段に数えない
   return { stairs: stairs.map((v, i) => (doubleStairs[i]! > 0 || doubleFast[i]! > 0 ? 0 : v)), doubleStairs, doubleFast };
 }
 
+/** 2 つ押しの形がまるごと隣へ動く所が、向きを変えながら続く並び。同じ向きに 2 回続けて動く所を含むものだけ */
+function findSlides({ events, keyEvents }: Prepared): { from: number; to: number; lanes: number[][] }[] {
+  const keys = (x: number) => [...events[keyEvents[x]!]!.keys].sort((a, b) => a - b);
+  const gap = (x: number) => events[keyEvents[x]!]!.ms - events[keyEvents[x - 1]!]!.ms;
+  /** x-1 の組 pair が x で動く先 */
+  const move = (x: number, pair: number[]) => {
+    if (x >= keyEvents.length || gap(x) < FAST_MAX || gap(x) > DOUBLE_STEP_MAX) return null;
+    const ks = keys(x);
+    const d = [1, -1].find((v) => pair.every((l) => ks.includes(l + v)));
+    return d && ks.length <= 3 ? d : null;
+  };
+  const out: { from: number; to: number; lanes: number[][] }[] = [];
+  for (let x = 0; x < keyEvents.length - 1; x++) {
+    const ks = keys(x);
+    if (ks.length < 2 || ks.length > 3) continue;
+    let best: { to: number; lanes: number[][] } | null = null;
+    for (const start of ks.flatMap((a, i) => ks.slice(i + 1).map((b) => [a, b]))) {
+      const lanes = [start];
+      const dirs: number[] = [];
+      for (let y = x + 1, d = move(y, start); d !== null; y++, d = move(y, lanes.at(-1)!)) {
+        dirs.push(d);
+        lanes.push(lanes.at(-1)!.map((l) => l + d!));
+      }
+      // 行き来するだけのもの・一方へ動くだけのものは、ここでは数えない
+      const moves = dirs.some((d, i) => d === dirs[i + 1]) && new Set(dirs).size > 1;
+      if (lanes.length >= SLIDE_LEN && moves && lanes.length > (best?.lanes.length ?? 0)) best = { to: x + lanes.length - 1, lanes };
+    }
+    if (!best) continue;
+    out.push({ from: x, ...best });
+    x = best.to - 1;
+  }
+  return out;
+}
+
 /** 速い階段: 1 つずつの鍵盤が、同じ向きに 1〜2 つずつ 4 回以上動く */
-function markFast({ events, keyEvents }: Prepared, mark: (x: number, lane: number) => void) {
+function markFast({ events, keyEvents }: Prepared, mark: (x: number, lane: number, weight: number) => void) {
   const single = (x: number) => (events[keyEvents[x]!]!.keys.size === 1 ? [...events[keyEvents[x]!]!.keys][0]! : null);
   const step = (x: number, dir: number) => {
     const a = single(x);
     const b = single(x + 1);
     const g = events[keyEvents[x + 1]!]!.ms - events[keyEvents[x]!]!.ms;
-    return a !== null && b !== null && g >= STEP_MIN && g <= FAST_MAX && dir * (b - a) >= 1 && dir * (b - a) <= 2;
+    return a !== null && b !== null && g >= STEP_MIN && g <= FAST_SINGLE_MAX && dir * (b - a) >= 1 && dir * (b - a) <= 2;
   };
+  const spans: Span[] = [];
   for (let x = 0; x < keyEvents.length - 1; x++) {
     let best = x;
     for (const d of [1, -1]) {
@@ -140,7 +188,11 @@ function markFast({ events, keyEvents }: Prepared, mark: (x: number, lane: numbe
       best = Math.max(best, y);
     }
     if (best - x < STAIRS_LEN - 1) continue;
-    for (let y = x; y <= best; y++) mark(y, single(y)!);
+    if (spans.at(-1)?.to === x) spans.at(-1)!.to = best;
+    else spans.push({ from: x, to: best });
     x = best - 1;
+  }
+  for (const { from, to } of spans) {
+    for (let y = from; y <= to; y++) mark(y, single(y)!, to - from + 1 >= SPIRAL_LEN ? SPIRAL_WEIGHT : FAST_WEIGHT);
   }
 }
