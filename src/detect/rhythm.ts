@@ -7,6 +7,8 @@ const ZURE_MAX = 120;
 const DELAY_OFF = 0.35;
 const DELAY_SPREAD = 0.2;
 const DELAY_GAP = 85;
+/** 平均の間隔（ms）がこれ以下なら、24 分などの均等な刻みもディレイとみなす */
+const DELAY_FAST_GAP = 55;
 const TRIPLET = 16 / 3;
 
 /** numpy の percentile（線形補間）と同じ */
@@ -39,9 +41,11 @@ export function detectZure({ notes, events, keyEvents, isHead, isTail }: Prepare
   return out;
 }
 
-/** ディレイ: 16 分にも 3 連にも乗らないノーツが、不ぞろいな間隔で続く */
+/** ディレイ: 16 分にも 3 連にも乗らないノーツが不ぞろいな間隔で続くか、16 分より細かい刻みが速く続く */
 export function detectDelay({ notes, events, eventOf }: Prepared): number[] {
   const off = events.map(({ pos }) => pos % 8 !== 0 && Math.abs(pos - Math.round(pos / TRIPLET) * TRIPLET) >= 1);
+  /** 16 分より細かい位置か */
+  const fine = events.map(({ pos }) => pos % 8 !== 0);
   const gaps = events.slice(1).map((e, x) => e.abs - events[x]!.abs);
   const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
   const hit = events.map((_, e) => {
@@ -53,6 +57,7 @@ export function detectDelay({ notes, events, eventOf }: Prepared): number[] {
     if (g.length < 6) return false;
     const w = off.slice(from, e + 8);
     const m = mean(g);
+    if (span / Math.max(to - from, 1) <= DELAY_FAST_GAP && fine.slice(from, e + 8).filter(Boolean).length / (to - from + 1) >= DELAY_OFF) return true;
     const spread = Math.sqrt(mean(g.map((x) => (x - m) ** 2))) / m;
     return w.filter(Boolean).length / w.length >= DELAY_OFF && spread >= DELAY_SPREAD;
   });

@@ -1,10 +1,12 @@
-import type { Prepared } from "../prepare";
+import { common, type Prepared } from "../prepare";
 
 /** 階段の 1 段の間隔（ms）と段数 */
 const STEP_MAX = 150;
 const STAIRS_LEN = 4;
 /** 間隔がこの割合より変わったら、別の階段とみなす */
 const STEP_TOLERANCE = 0.25;
+/** 二重階段の 1 段の間隔（ms）の平均の上限。これより遅いものは、ただの同時押しの並び */
+const DOUBLE_STEP_MAX = 115;
 /** 速い階段（2 つ飛ばしまで認める） */
 const FAST_MAX = 60;
 const FAST_WEIGHT = 2.3;
@@ -57,6 +59,7 @@ export function detectStairs(p: Prepared) {
     const i = noteAt(x, lane);
     if (i !== undefined) out[i] = w;
   };
+  const keys = (x: number) => events[keyEvents[x]!]!.keys;
   const runs = findRuns(p);
   for (const r of runs) {
     if (r.to - r.from + 1 < STAIRS_LEN) continue;
@@ -73,6 +76,9 @@ export function detectStairs(p: Prepared) {
       if (len < (sameDir ? 3 : 4)) continue;
       if (sameDir && laneAt(a, hi) === laneAt(b, hi)) continue;
       const xs = Array.from({ length: len }, (_, k) => lo + k);
+      if ((events[keyEvents[hi]!]!.ms - events[keyEvents[lo]!]!.ms) / (len - 1) > DOUBLE_STEP_MAX) continue;
+      // 3 つ押しどうしの交互（135・246）は、階段に見えるが動いていない
+      if (xs.slice(2).some((x) => common(keys(x), keys(x - 2)).length >= (sameDir ? 2 : 3))) continue;
       if (len < 4 && !xs.every((x) => events[keyEvents[x]!]!.keys.size === 2)) continue;
       for (const x of xs) for (const r of [a, b]) mark(doubleStairs, x, laneAt(r, x), 1);
     }

@@ -1,15 +1,23 @@
 import { common, disjoint, type Prepared } from "../prepare";
 
-/** ガチ押しとみなす、同時押しどうしの間隔（ms）。16 分で BPM 100〜143 */
-const GACHI_MIN = 105;
+/** ガチ押しとみなす、同時押しどうしの間隔（ms）。16 分で BPM 100〜140 */
+const GACHI_MIN = 107;
 const GACHI_MAX = 150;
 /** これより速い間隔が混ざる所は、ガチ押しとみなさない（ms の余裕） */
-const GACHI_MARGIN = 5;
+const GACHI_MARGIN = 1;
 /** 前後この数のイベントのうち、半分以上が 2 つ押し以上のとき */
 const GACHI_WINDOW = 4;
 /** デニムの A から次の A までの長さ（ms） */
 const DENIM_MAX = 340;
 const DENIM_SHORT_WEIGHT = 0.4;
+
+/** 12 分・24 分の位置は 1/128 小節に丸められているので、元の位置に戻してから間隔（ms）を測る */
+const TRIPLET = 16 / 3;
+const snap = ({ abs, pos }: Prepared["events"][number]) => {
+  const on = Math.round(pos / TRIPLET) * TRIPLET;
+  return pos % 4 !== 0 && Math.abs(on - pos) < 0.7 ? abs + on - pos : abs;
+};
+const gapMs = (a: Prepared["events"][number], b: Prepared["events"][number]) => ((b.ms - a.ms) * (snap(b) - snap(a))) / (b.abs - a.abs);
 
 /** 同時押し（3 つ以上） */
 export const detectChord = ({ notes, events, eventOf }: Prepared): number[] =>
@@ -23,7 +31,7 @@ export function detectGachi({ notes, events, eventOf, keyEvents }: Prepared, alt
   const at = new Map(keyEvents.map((e, x) => [e, x]));
   const value = events.map((ev, e) => {
     if (ev.keys.size < 2 || ev.notes.filter((i) => alternating[i]).length * 2 >= ev.notes.length) return 0;
-    const gaps = [e > 0 ? ev.ms - events[e - 1]!.ms : null, e + 1 < events.length ? events[e + 1]!.ms - ev.ms : null].filter((g) => g !== null);
+    const gaps = [e > 0 ? gapMs(events[e - 1]!, ev) : null, e + 1 < events.length ? gapMs(ev, events[e + 1]!) : null].filter((g) => g !== null);
     if (!gaps.some((g) => g >= GACHI_MIN && g <= GACHI_MAX) || gaps.some((g) => g < GACHI_MIN - GACHI_MARGIN)) return 0;
     const x = at.get(e)!;
     const around = keyEvents.slice(Math.max(0, x - GACHI_WINDOW), x + GACHI_WINDOW + 1);

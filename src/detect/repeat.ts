@@ -1,9 +1,9 @@
 import { common, type Prepared } from "../prepare";
 
-/** 縦連とみなす間隔（ms） */
-const JACK_MAX = 200;
+/** 縦連とみなす間隔（ms）。8 分なら BPM 231 以上 */
+const JACK_MAX = 130;
 /** 2 打だけの縦連の重み */
-const JACK_PAIR_WEIGHT = 0.5;
+const JACK_PAIR_WEIGHT = 0.3;
 /** トリルの、同じ鍵盤に戻るまでの長さ（ms）と、続く回数 */
 const TRILL_MAX = 260;
 const TRILL_LEN = 6;
@@ -34,7 +34,7 @@ export function detectJack({ notes, events, eventOf, keyEvents }: Prepared): num
       return other?.keys.has(n.lane) ? Math.abs(other.ms - events[eventOf[i]!]!.ms) : Infinity;
     };
     const g = Math.min(gap(x! - 1), gap(x! + 1));
-    return Math.min(2, (130 / Math.max(g, 50)) ** 1.5) * (run === 2 ? JACK_PAIR_WEIGHT : 1);
+    return Math.min(2, (JACK_MAX / Math.max(g, 50)) ** 3) * (run === 2 ? JACK_PAIR_WEIGHT : 1);
   });
 }
 

@@ -25,7 +25,8 @@ describe("順位", () => {
 describe("要約", () => {
   const plain = Array.from({ length: 20 }, (_, i) => analyzeChart(chart(seq(repeat([1, 4, 2, 6, 3, 7, 5].slice(i % 3), 40)))));
   const jacks = analyzeChart(chart(seq(repeat([1, 1, 1, 1, 5, 5, 5, 5], 40))));
-  const baseline = buildBaseline([...plain, jacks]);
+  const few = Array.from({ length: 4 }, () => analyzeChart(chart(seq(repeat([1, 1, 4, 2, 6, 3, 7, 5], 40)))));
+  const baseline = buildBaseline([...plain, ...few, jacks]);
 
   it("ほかの譜面より強い要素が、主な要素になる", () => {
     const s = summarizeChart(jacks, baseline).find((x) => x.element === "jack")!;

@@ -38,23 +38,23 @@ analysis.notes.jack;         // indexes of the notes counted as jacks, for highl
 
 | ID | Japanese | What is counted |
 | --- | --- | --- |
-| `density` | 物量 | Notes per second |
+| `density` | 物量 | Notes per second, not counting charge note releases |
 | `peak` | ピーク | The densest 0.35 seconds |
 | `chord` | 同時押し | Chords of 3 or more keys |
-| `gachi` | ガチ押し | Chords of 2 or more keys repeated every 105–150 ms, where they make up the measure. Chords that alternate back and forth count as trills or denim instead |
+| `gachi` | ガチ押し | Chords of 2 or more keys repeated every 107–150 ms, where they make up the measure. Chords that alternate back and forth count as trills or denim instead |
 | `scratch` | 皿 | Scratches per second |
-| `scratchMix` | 皿複合 | Keys within 70 ms of a scratch, or held under a BSS |
-| `jack` | 縦連 | The same key again as the next key event, within 200 ms |
+| `scratchMix` | 皿複合 | Keys within 110 ms of a scratch (closer counts more), or hit during a BSS |
+| `jack` | 縦連 | The same key again as the next key event, within 130 ms |
 | `trill` | トリル | Two positions alternating 6 or more times |
 | `denim` | デニム | Two chords that share no keys, alternating |
 | `stairs` | 階段 | Single keys moving one way to the neighbouring key, 4 or more times |
-| `doubleStairs` | 二重階段 | Two stairs at the same time |
+| `doubleStairs` | 二重階段 | Two stairs at the same time, at 115 ms a step or faster |
 | `charge` | CN | The three below combined. Counts what happens around charge notes, not how many there are |
 | `chargeMix` | CN：絡み | Keys and scratches hit while holding a charge note |
 | `chargeMulti` | CN：多重 | Notes hit while holding two or more |
 | `chargeStagger` | CN：時間差 | Charge notes pressed or released while another is held |
 | `zure` | ズレ | Two or three key hits far closer together than the rhythm around them |
-| `delay` | ディレイ | Notes off both the 16th and the triplet grid, at uneven intervals |
+| `delay` | ディレイ | Notes off both the 16th and the triplet grid at uneven intervals, or streams finer than 16ths (55 ms or less) |
 | `soflan` | ソフラン | BPM changes |
 
 `LANE_ORDER_ELEMENTS` lists the ones that RANDOM changes (jacks and scratches survive it, stairs do not).

@@ -11,6 +11,13 @@ describe("縦連", () => {
   it("間に別の鍵盤が入るものは数えない（速くても）", () => {
     expect(hits(chart(seq(repeat([1, 4], 8)), { bpm: 260 }), "jack")).toBe(0);
   });
+  it("ゆっくりした 8 分の繰り返しは数えない", () => {
+    expect(hits(chart(seq(repeat([3], 8), { step: 16 }), { bpm: 190 }), "jack")).toBe(0);
+  });
+  it("CN を押して離すだけのものは数えない", () => {
+    const c = chart([], { holds: Array.from({ length: 4 }, (_, i) => ({ lane: i + 1, from: i * 8, to: i * 8 + 4 })) });
+    expect(hits(c, "jack")).toBe(0);
+  });
   it("間の皿は、鍵盤とみなさない", () => {
     expect(hits(chart(seq([3, 0, 3], { step: 4 })), "jack")).toBe(2);
   });
@@ -38,6 +45,12 @@ describe("階段・二重階段", () => {
   });
   it("2 つの階段が同時に動くものを、二重階段とする", () => {
     expect(hits(chart(seq([[1, 3], [2, 4], [3, 5], [4, 6]])), "doubleStairs")).toBe(8);
+  });
+  it("3 つ押しどうしの交互は、二重階段ではない", () => {
+    expect(hits(chart(seq(repeat([[1, 3, 5], [2, 4, 6]], 4))), "doubleStairs")).toBe(0);
+  });
+  it("遅いものは、二重階段ではない", () => {
+    expect(hits(chart(seq([[1, 3], [2, 4], [3, 5], [4, 6]], { step: 16 }), { bpm: 225 }), "doubleStairs")).toBe(0);
   });
 });
 
@@ -89,6 +102,22 @@ describe("ズレ・ディレイ", () => {
   it("3 連はディレイではない", () => {
     const c = chart(Array.from({ length: 48 }, (_, i) => ({ at: Math.round((i * 16) / 3), lanes: [(i % 7) + 1] })), { bpm: 140 });
     expect(hits(c, "delay")).toBe(0);
+  });
+});
+
+describe("24 分の刻み", () => {
+  const stream = (lanes: number[]) => chart(lanes.map((lane, i) => ({ at: Math.floor((i * 16) / 3), lanes: [lane] })), { bpm: 204 });
+  it("速く続くものは、ディレイとする", () => {
+    expect(hits(stream(repeat([7, 5, 3, 6, 4, 2], 4)), "delay")).toBeGreaterThan(12);
+  });
+  it("階段として数えたものは、ディレイに数えない", () => {
+    expect(hits(stream(repeat([1, 2, 3, 4, 5, 6], 4)), "delay")).toBe(0);
+  });
+});
+
+describe("皿複合", () => {
+  it("皿と同時か、すぐ近くの鍵盤を数える", () => {
+    expect(hits(chart(seq([[0, 3], 1, 5], { step: 16 })), "scratchMix")).toBe(1);
   });
 });
 
