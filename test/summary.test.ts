@@ -34,6 +34,11 @@ describe("要約", () => {
     expect(s.strength).toBeGreaterThan(90);
     expect(s.sections[0]).toMatchObject({ from: 1 });
   });
+  it("密度の高い小節に固まるトリルは、小節の数より大きな割合になる", () => {
+    const bars = (m: number) => seq(m === 4 ? repeat([1, 7], 16) : [1, 4, 2, 6], { step: m === 4 ? 4 : 32, from: m * 128 });
+    const c = analyzeChart(chart([0, 1, 2, 3, 4, 5, 6, 7].flatMap(bars)));
+    expect(summarizeChart(c, baseline).find((x) => x.element === "trill")!.share).toBeGreaterThan(0.5);
+  });
   it("ない要素は 0 で、主な要素にならない", () => {
     expect(summarizeChart(plain[0]!, baseline).find((x) => x.element === "jack")).toMatchObject({ strength: 0, share: 0, main: false, sections: [] });
   });

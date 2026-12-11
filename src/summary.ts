@@ -29,7 +29,7 @@ export type ElementSummary = {
   strength: number;
   /** 全小節の平均を、☆12 の譜面と比べた位置（0〜100） */
   average: number;
-  /** 強い小節の割合（0〜1） */
+  /** 強い小節の割合（0〜1）。WEIGHTED の要素では、密度が高くとくに強い小節を重く数える */
   share: number;
   /** この譜面の主な要素か（最大 3 つ） */
   main: boolean;
@@ -48,8 +48,8 @@ const MAIN_RANK = 83;
 /** 二重階段は短く混ざるだけでも位置が高くなるので、強い小節が少ないほど位置の条件をきびしくする */
 const mainRank = ({ element, share }: ElementSummary) => (element === "doubleStairs" ? 96 - 20 * share : MAIN_RANK);
 const MAIN_SHARE = 0.11;
-/** 固まって出ることが多い要素は、強い小節の割合の条件をゆるめる */
-const MAIN_SHARE_BY_ELEMENT: Partial<Record<ElementId, number>> = { jack: 0.08, charge: 0.1, doubleStairs: 0.065, stairs: 0.065, gachi: 0.08, soflan: 0.055 };
+/** 固まって出ることが多い要素は、強い小節の割合の条件をゆるめる。重みを付けて数える要素は、きびしくする */
+const MAIN_SHARE_BY_ELEMENT: Partial<Record<ElementId, number>> = { jack: 0.08, charge: 0.1, doubleStairs: 0.065, stairs: 0.065, gachi: 0.08, soflan: 0.055, denim: 0.18, trill: 0.14 };
 
 /** 強い小節がこれだけ多ければ、位置が少し低くても主な要素とみなす */
 const WIDE_SHARE = 0.22;
@@ -58,6 +58,14 @@ const WIDE_RANK = 70;
 const SHARE_WEIGHT = 30;
 /** 皿複合の値が皿の値のこの倍数以上なら、皿のほとんどに鍵盤が付く譜面とみなす */
 const MIX_RATIO = 1.6;
+
+/** 短く密度の高い所に固まり、そこがスコアを決める要素 */
+const WEIGHTED: ReadonlySet<ElementId> = new Set(["trill", "denim", "stairs"]);
+/** 小節の密度を何乗して、小節の重みとするか */
+const WEIGHT_POWER = 1.5;
+/** とくに強い小節は、全小節の上位 4% の値を 1 として、その平方根の倍率で重くする。倍率の上限 */
+const EXTREME_CUT = 0.96;
+const EXTREME_MAX = 2.5;
 
 const mean = (xs: readonly number[]) => (xs.length > 0 ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 const topMean = (xs: readonly number[]) => mean([...xs].sort((a, b) => b - a).slice(0, TOP_MEASURES));
@@ -80,9 +88,22 @@ export function rankMeasures(analysis: ChartAnalysis, baseline: Baseline = BASEL
   return Object.fromEntries(ELEMENTS.map((e) => [e, analysis.values[e].map((v) => rankMeasure(e, v, baseline.measure[e]))])) as Record<ElementId, number[]>;
 }
 
+/** とくに強い小節を重く数える倍率（1 以上） */
+function extremity(value: number, cuts: Cuts): number {
+  const usual = cuts[Math.floor(EXTREME_CUT * cuts.length)] ?? 0;
+  return usual > 0 ? Math.min(EXTREME_MAX, Math.max(1, Math.sqrt(value / usual))) : 1;
+}
+
+/** 強い小節の割合 */
+function strongShare(ranks: readonly number[], weights: readonly number[]): number {
+  const total = weights.reduce((s, w) => s + w, 0);
+  return total > 0 ? ranks.reduce((s, r, i) => s + (r >= STRONG ? weights[i]! : 0), 0) / total : 0;
+}
+
 /** 譜面を要素ごとに要約する */
 export function summarizeChart(analysis: ChartAnalysis, baseline: Baseline = BASELINE): ElementSummary[] {
   const ranks = rankMeasures(analysis, baseline);
+  const weights = analysis.values.density.map((v) => v ** WEIGHT_POWER);
   const rows = CHART_ELEMENTS.map((element): ElementSummary => {
     const values = analysis.values[element];
     const r = ranks[element];
@@ -91,7 +112,7 @@ export function summarizeChart(analysis: ChartAnalysis, baseline: Baseline = BAS
       element,
       strength: at(baseline.chart[element].top, topMean(values)),
       average: at(baseline.chart[element].mean, mean(values)),
-      share: r.length > 0 ? r.filter((x) => x >= STRONG).length / r.length : 0,
+      share: Math.max(strongShare(r, r.map(() => 1)), WEIGHTED.has(element) ? strongShare(r, weights.map((w, i) => w * extremity(values[i]!, baseline.measure[element]))) : 0),
       main: false,
       sections: strongRuns(r)
         .map(({ from, to }) => ({ from, to, total: r.slice(from, to + 1).reduce((s, x) => s + x, 0), strength: Math.max(...r.slice(from, to + 1)) }))

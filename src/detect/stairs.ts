@@ -27,6 +27,12 @@ const FAST_SINGLE_MAX = 72;
 /** 速い階段がこの段数以上続く（折り返してもよい）ときの重み */
 const SPIRAL_LEN = 12;
 const SPIRAL_WEIGHT = 5;
+/** ゴミ付き階段: 間にほかの鍵盤が入る速い階段。1 段の間隔（ms）の上限とずれの上限・段数・階段が占める割合の下限・重み */
+const LITTER_MAX = 75;
+const LITTER_DRIFT = 14;
+const LITTER_LEN = 6;
+const LITTER_SHARE = 0.5;
+const LITTER_WEIGHT = 6;
 
 /** 1 段ずつ隣へ動くひと続き。from〜to は鍵盤イベントの並びの番号、lane は to の鍵盤 */
 type Span = { from: number; to: number };
@@ -94,7 +100,7 @@ export function detectStairs(p: Prepared, denim: readonly number[], gachi: reado
       const [a, b] = [keys(from + k), keys(from + k + 1)];
       return a.size >= 2 && a.size === b.size && [...a].every((l) => b.has(l + dir));
     });
-  const runs = findRuns(p).filter((r) => slides(r) || share(r, (i) => denim[i]! >= 1) < DENIM_SHARE);
+  const runs = findRuns(p).filter((r) => slides(r) || share(r, (i) => denim[i]! > 0) < DENIM_SHARE);
   for (const r of runs) {
     if (r.to - r.from + 1 < STAIRS_LEN || share(r, (i) => gachi[i]! > 0) >= GACHI_SHARE) continue;
     if (!slides(r) && visible(r) < VISIBLE_SHARE) continue;
@@ -128,12 +134,13 @@ export function detectStairs(p: Prepared, denim: readonly number[], gachi: reado
   }
   // 2 つ押しの形が、向きを変えながら隣へ動き続けるもの
   for (const s of findSlides(p)) {
-    if (share(s, (i) => denim[i]! >= 1) >= DENIM_SHARE) continue;
+    if (share(s, (i) => denim[i]! > 0) >= DENIM_SHARE) continue;
     for (let x = s.from; x <= s.to; x++) for (const lane of s.lanes[x - s.from]!) mark(doubleStairs, x, lane, 1);
   }
   markFast(p, (x, lane, w) => mark(stairs, x, lane, w));
   // 二重階段やディレイとして数えたノーツは、階段に数えない
-  return { stairs: stairs.map((v, i) => (doubleStairs[i]! > 0 || doubleFast[i]! > 0 ? 0 : v)), doubleStairs, doubleFast };
+  const litter = detectLittered(p);
+  return { stairs: stairs.map((v, i) => (doubleStairs[i]! > 0 || doubleFast[i]! > 0 ? 0 : v)).map((v, i) => (doubleStairs[i]! > 0 ? 0 : Math.max(v, litter[i]!))), doubleStairs, doubleFast };
 }
 
 /** 2 つ押しの形がまるごと隣へ動く所が、向きを変えながら続く並び。同じ向きに 2 回続けて動く所を含むものだけ */
@@ -166,6 +173,36 @@ function findSlides({ events, keyEvents }: Prepared): { from: number; to: number
     if (!best) continue;
     out.push({ from: x, ...best });
     x = best.to - 1;
+  }
+  return out;
+}
+
+/** ゴミ付き階段: 端から端へ速く 1 つずつ隣へ動く階段に、ほかの鍵盤が混ざる */
+function detectLittered({ notes, events, keyEvents }: Prepared): number[] {
+  const ev = (x: number) => events[keyEvents[x]!]!;
+  const out = notes.map(() => 0);
+  for (let x = 0; x < keyEvents.length; x++) {
+    for (const lane of ev(x).keys) {
+      for (const dir of [1, -1]) {
+        const path = [x];
+        for (let l = lane + dir; l >= 1 && l <= 7; l += dir) {
+          const at = path.at(-1)!;
+          const before = path.length > 1 ? ev(at).ms - ev(path.at(-2)!).ms : null;
+          let y = at + 1;
+          const fits = (g: number) => g >= STEP_MIN && (before === null || Math.abs(g - before) <= LITTER_DRIFT);
+          while (y < keyEvents.length && ev(y).ms - ev(at).ms <= LITTER_MAX && !(ev(y).keys.has(l) && fits(ev(y).ms - ev(at).ms))) y++;
+          if (y >= keyEvents.length || ev(y).ms - ev(at).ms > LITTER_MAX) break;
+          path.push(y);
+        }
+        if (path.length < LITTER_LEN) continue;
+        const total = keyEvents.slice(x, path.at(-1)! + 1).reduce((n, e) => n + events[e]!.keys.size, 0);
+        if (total === path.length || path.length / total < LITTER_SHARE) continue;
+        path.forEach((y, k) => {
+          const i = ev(y).notes.find((n) => notes[n]!.lane === lane + dir * k);
+          if (i !== undefined) out[i] = LITTER_WEIGHT;
+        });
+      }
+    }
   }
   return out;
 }

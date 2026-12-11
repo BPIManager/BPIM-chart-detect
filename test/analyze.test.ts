@@ -36,6 +36,10 @@ describe("トリル", () => {
     const c = chart([...seq(repeat([2, 6], 4)), { at: 18, lanes: [4] }, { at: 42, lanes: [4] }]);
     expect(hits(c, "trill")).toBe(8);
   });
+  it("二重トリルは、速いほど強い", () => {
+    const v = (bpm: number) => analyzeChart(chart(seq(repeat([[1, 3], [5, 7]], 4)), { bpm })).values.denim[0]! / (bpm / 60);
+    expect(v(225)).toBeGreaterThan(v(150) * 1.5);
+  });
   it("2 つ押しどうしの交互は、トリルではなく二重トリルとする", () => {
     const c = chart(seq(repeat([[1, 3], [2, 5]], 4)));
     expect(hits(c, "denim")).toBe(16);
@@ -53,6 +57,15 @@ describe("階段・二重階段", () => {
   it("ほかの鍵盤に埋もれた階段は数えない", () => {
     expect(hits(chart(seq([[1, 5, 7], 2, [3, 6], [4, 7]])), "stairs")).toBe(0);
     expect(hits(chart(seq([[1, 6], 2, 3, 4])), "stairs")).toBe(4);
+  });
+  it("ほかの鍵盤が混ざっても、端から端へ速く動く階段は数える", () => {
+    // 24 分の階段に、32 分の裏のゴミが入る
+    const step = [0, 5, 10, 16, 21, 26, 32];
+    const stairs = step.map((at, i) => ({ at, lanes: [i + 1] }));
+    const litter = [{ at: 0, lanes: [5] }, { at: 8, lanes: [7] }, { at: 24, lanes: [2] }];
+    const a = analyzeChart(chart([...stairs, ...litter].sort((x, y) => x.at - y.at), { bpm: 160 }));
+    expect(a.notes.stairs).toHaveLength(7);
+    expect(a.values.stairs[0]).toBeGreaterThan(20);
   });
   it("2 つの階段が同時に動くものを、二重階段とする", () => {
     const c = chart(seq([[1, 3], [2, 4], [3, 5], [4, 6], [5, 7]]));

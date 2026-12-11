@@ -12,6 +12,8 @@ const TRILL_SHARE = 0.5;
 /** 間にほかの鍵盤が入る並びの、割合の下限と、間隔のずれの上限（割合） */
 const TRILL_MIXED_SHARE = 0.6;
 const TRILL_UNEVEN = 0.25;
+/** トリルの重みの上限。間隔 50ms（32 分で BPM 150）で届く */
+const TRILL_WEIGHT_MAX = 2.2;
 
 const key = (event: number, lane: number) => event * 8 + lane;
 
@@ -84,6 +86,6 @@ export function detectTrill({ notes, events, eventOf, keyEvents }: Prepared): nu
   }
   return notes.map((n, i) => {
     const g = gaps.get(key(eventOf[i]!, n.lane));
-    return g === undefined ? 0 : Math.min(1.5, 110 / Math.max(g, 40));
+    return g === undefined ? 0 : Math.min(TRILL_WEIGHT_MAX, 110 / Math.max(g, 40));
   });
 }

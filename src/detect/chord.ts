@@ -22,6 +22,10 @@ const GACHI_LOOSE_MIN = 113;
 /** 二重トリルの A から次の A までの長さ（ms）。これより遅い、行き来するだけの並びは SWAY_MAX まで */
 const DENIM_MAX = 260;
 const SWAY_MAX = 340;
+/** 二重トリルの重みを 1 とする、1 打の間隔（ms）。速いほど重く数える */
+const DENIM_STEP = 100;
+const DENIM_POWER = 1.5;
+const DENIM_WEIGHT_MAX = 2.5;
 
 /** 12 分・24 分の位置は 1/128 小節に丸められているので、元の位置に戻してから間隔（ms）を測る */
 const TRIPLET = 16 / 3;
@@ -89,7 +93,10 @@ function alternations({ notes, events, eventOf, keyEvents }: Prepared, max: numb
     if (!back(x)) continue;
     let y = x;
     while (y + 1 < keyEvents.length && back(y + 1)) y++;
-    if (y > x) for (let q = x - 2; q <= y; q++) value[keyEvents[q]!] = 1;
+    if (y > x) {
+      const step = (ev(y).ms - ev(x - 2).ms) / (y - x + 2);
+      for (let q = x - 2; q <= y; q++) value[keyEvents[q]!] = Math.min(DENIM_WEIGHT_MAX, (DENIM_STEP / step) ** DENIM_POWER);
+    }
     x = y;
   }
   return notes.map((n, i) => (n.lane > 0 ? value[eventOf[i]!]! : 0));
