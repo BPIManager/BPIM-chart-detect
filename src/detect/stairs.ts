@@ -1,6 +1,7 @@
 import { common, type Prepared } from "../prepare";
 
-/** 階段の 1 段の間隔（ms）と段数 */
+/** 階段の 1 段の間隔（ms）と段数。STEP_MIN より速いものは、まとめて流すのでディレイとみなす */
+const STEP_MIN = 45;
 const STEP_MAX = 150;
 const STAIRS_LEN = 4;
 /** 間隔がこの割合より変わったら、別の階段とみなす */
@@ -32,7 +33,7 @@ function findRuns({ events, keyEvents }: Prepared): Run[] {
   for (let x = 1; x < keyEvents.length; x++) {
     const cur = new Map<number, number>();
     const g = gap(x);
-    if (g > 0 && g <= STEP_MAX) {
+    if (g >= STEP_MIN && g <= STEP_MAX) {
       for (const l of ev(x).keys) {
         for (const d of [1, -1]) {
           if (!ev(x - 1).keys.has(l - d)) continue;
@@ -94,7 +95,7 @@ function markFast({ events, keyEvents }: Prepared, mark: (x: number, lane: numbe
     const a = single(x);
     const b = single(x + 1);
     const g = events[keyEvents[x + 1]!]!.ms - events[keyEvents[x]!]!.ms;
-    return a !== null && b !== null && g > 0 && g <= FAST_MAX && dir * (b - a) >= 1 && dir * (b - a) <= 2;
+    return a !== null && b !== null && g >= STEP_MIN && g <= FAST_MAX && dir * (b - a) >= 1 && dir * (b - a) <= 2;
   };
   for (let x = 0; x < keyEvents.length - 1; x++) {
     let best = x;

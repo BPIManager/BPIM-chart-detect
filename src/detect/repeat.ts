@@ -4,9 +4,11 @@ import { common, type Prepared } from "../prepare";
 const JACK_MAX = 130;
 /** 2 打だけの縦連の重み */
 const JACK_PAIR_WEIGHT = 0.3;
-/** トリルの、同じ鍵盤に戻るまでの長さ（ms）と、続く回数 */
+/** トリルの、同じ鍵盤に戻るまでの長さ（ms）と、続く打数 */
 const TRILL_MAX = 260;
 const TRILL_LEN = 6;
+/** 並びの中で、交互に叩くノーツが占める割合の下限 */
+const TRILL_SHARE = 0.5;
 
 const key = (event: number, lane: number) => event * 8 + lane;
 
@@ -38,19 +40,29 @@ export function detectJack({ notes, events, eventOf, keyEvents }: Prepared): num
   });
 }
 
-/** トリル: 1 つおきに同じ鍵盤へ戻る並びが 6 回以上続く */
+/** トリル: 同じ 2 つの鍵盤を交互に叩く並びが続く。ほかのノーツのほうが多い所は、物量とみなして数えない */
 export function detectTrill({ notes, events, eventOf, keyEvents }: Prepared): number[] {
   const ev = (x: number) => events[keyEvents[x]!]!;
-  const back = (x: number) => common(ev(x).keys, ev(x + 2).keys).filter((l) => !ev(x + 1).keys.has(l));
+  /** x にあって x+1 にはない鍵盤 */
+  const only = (x: number) => [...ev(x).keys].filter((l) => !ev(x + 1).keys.has(l));
   const hit = new Set<number>();
-  for (let x = 0; x < keyEvents.length - 2; x++) {
-    let y = x;
-    while (y + 2 < keyEvents.length && back(y).length > 0 && ev(y + 2).ms - ev(y).ms <= TRILL_MAX) y++;
-    if (y === x) continue;
-    if (y - x + 2 >= TRILL_LEN) {
-      for (let q = x; q < y; q++) for (const l of back(q)) hit.add(key(keyEvents[q]!, l)).add(key(keyEvents[q + 2]!, l));
+  for (let x = 0; x + TRILL_LEN <= keyEvents.length; x++) {
+    for (const a of only(x)) {
+      for (const b of ev(x + 1).keys) {
+        if (ev(x).keys.has(b)) continue;
+        const next = (y: number) => {
+          const [on, off] = (y - x) % 2 === 0 ? [a, b] : [b, a];
+          return y < keyEvents.length && ev(y).keys.has(on) && !ev(y).keys.has(off) && ev(y).ms - ev(y - 2).ms <= TRILL_MAX;
+        };
+        let y = x + 1;
+        while (next(y + 1)) y++;
+        if (y - x + 1 < TRILL_LEN) continue;
+        let all = 0;
+        for (let q = x; q <= y; q++) all += ev(q).keys.size;
+        if ((y - x + 1) / all < TRILL_SHARE) continue;
+        for (let q = x; q <= y; q++) hit.add(key(keyEvents[q]!, (q - x) % 2 === 0 ? a : b));
+      }
     }
-    x = y;
   }
   return notes.map((n, i) => {
     const e = eventOf[i]!;

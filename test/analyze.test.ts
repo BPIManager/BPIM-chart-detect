@@ -28,6 +28,10 @@ describe("トリル・デニム", () => {
     expect(hits(chart(seq(repeat([2, 6], 3))), "trill")).toBe(6);
     expect(hits(chart(seq([2, 6, 2, 6, 2])), "trill")).toBe(0);
   });
+  it("物量の中でたまたま続いた交互は、トリルに数えない", () => {
+    expect(hits(chart(seq([[1, 4, 7], [2, 4], [1, 5, 7], [2, 6], [1, 4], [2, 5], [1, 4, 6]])), "trill")).toBe(0);
+    expect(hits(chart(seq([[1, 5], [3, 6], [1, 7], [2, 5], [1, 4], [3, 6]])), "trill")).toBe(0);
+  });
   it("2 つ押しどうしの交互はデニムで、トリルには数えない", () => {
     const c = chart(seq(repeat([[1, 3], [2, 5]], 4)));
     expect(hits(c, "denim")).toBe(16);
@@ -106,12 +110,17 @@ describe("ズレ・ディレイ", () => {
 });
 
 describe("24 分の刻み", () => {
-  const stream = (lanes: number[]) => chart(lanes.map((lane, i) => ({ at: Math.floor((i * 16) / 3), lanes: [lane] })), { bpm: 204 });
+  const stream = (lanes: number[], bpm = 204) => chart(lanes.map((lane, i) => ({ at: Math.floor((i * 16) / 3), lanes: [lane] })), { bpm });
   it("速く続くものは、ディレイとする", () => {
     expect(hits(stream(repeat([7, 5, 3, 6, 4, 2], 4)), "delay")).toBeGreaterThan(12);
   });
   it("階段として数えたものは、ディレイに数えない", () => {
     expect(hits(stream(repeat([1, 2, 3, 4, 5, 6], 4)), "delay")).toBe(0);
+  });
+  it("速すぎる階段は、階段ではなくディレイとする", () => {
+    const c = stream(repeat([1, 2, 3, 4, 5, 6], 4), 240);
+    expect(hits(c, "stairs")).toBe(0);
+    expect(hits(c, "delay")).toBeGreaterThan(12);
   });
 });
 
