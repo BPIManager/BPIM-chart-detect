@@ -2,8 +2,8 @@ import { common, type Prepared } from "../prepare";
 
 /** 縦連とみなす間隔（ms）。8 分なら BPM 231 以上 */
 const JACK_MAX = 130;
-/** 2 打だけの縦連の重み */
-const JACK_PAIR_WEIGHT = 0.3;
+/** 2 打だけの縦連の重み。たまに混ざるだけでは縦連と感じないので、ごく軽く数える */
+const JACK_PAIR_WEIGHT = 0.15;
 /** トリルの、同じ鍵盤に戻るまでの長さ（ms）と、続く打数 */
 const TRILL_MAX = 260;
 const TRILL_LEN = 6;

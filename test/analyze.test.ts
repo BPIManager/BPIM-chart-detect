@@ -47,6 +47,10 @@ describe("階段・二重階段", () => {
     expect(hits(chart(seq([1, 2, 3, 4])), "stairs")).toBe(4);
     expect(hits(chart(seq([1, 2, 3, 5])), "stairs")).toBe(0);
   });
+  it("ほかの鍵盤に埋もれた階段は数えない", () => {
+    expect(hits(chart(seq([[1, 5, 7], 2, [3, 6], [4, 7]])), "stairs")).toBe(0);
+    expect(hits(chart(seq([[1, 6], 2, 3, 4])), "stairs")).toBe(4);
+  });
   it("2 つの階段が同時に動くものを、二重階段とする", () => {
     const c = chart(seq([[1, 3], [2, 4], [3, 5], [4, 6], [5, 7]]));
     expect(hits(c, "doubleStairs")).toBe(10);

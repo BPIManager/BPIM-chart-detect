@@ -15,6 +15,8 @@ const LONE_GAP = 2000;
 const DENIM_SHARE = 0.8;
 /** 並びのうちこの割合以上がガチ押しなら、同時押しの中に階段の形が見えるだけで階段ではない */
 const GACHI_SHARE = 0.5;
+/** 階段の所の鍵盤のうち、階段がこの割合に満たなければ、物量や同時押しに埋もれて階段には見えない */
+const VISIBLE_SHARE = 0.6;
 /** 速い階段（2 つ飛ばしまで認める）。二重階段がこれより速いと、ディレイになる */
 const FAST_MAX = 60;
 const FAST_WEIGHT = 2.3;
@@ -76,6 +78,8 @@ export function detectStairs(p: Prepared, denim: readonly number[], gachi: reado
   const msAt = (x: number) => events[keyEvents[x]!]!.ms;
   /** 並びのうち、test に当てはまるノーツを含むイベントの割合 */
   const share = ({ from, to }: Run, test: (note: number) => boolean) => keyEvents.slice(from, to + 1).filter((e) => events[e]!.notes.some(test)).length / (to - from + 1);
+  /** 階段の所にある鍵盤のうち、階段になっているものの割合 */
+  const visible = ({ from, to }: Run) => (to - from + 1) / keyEvents.slice(from, to + 1).reduce((n, e) => n + events[e]!.keys.size, 0);
   /** 同時押しの形のまま、まるごと隣へ動く */
   const slides = ({ from, to, dir }: Run) =>
     keyEvents.slice(from + 1, to + 1).every((_, k) => {
@@ -85,6 +89,7 @@ export function detectStairs(p: Prepared, denim: readonly number[], gachi: reado
   const runs = findRuns(p).filter((r) => slides(r) || share(r, (i) => denim[i]! >= 1) < DENIM_SHARE);
   for (const r of runs) {
     if (r.to - r.from + 1 < STAIRS_LEN || share(r, (i) => gachi[i]! > 0) >= GACHI_SHARE) continue;
+    if (!slides(r) && visible(r) < VISIBLE_SHARE) continue;
     for (let x = r.from; x <= r.to; x++) mark(stairs, x, laneAt(r, x), 1);
   }
   // 二重階段: 2 つの階段が同時に動く。左右対称は 4 回以上、同じ向きは 3 回以上（3 回なら 2 つ押しだけのとき）

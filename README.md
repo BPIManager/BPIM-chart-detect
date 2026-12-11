@@ -44,10 +44,10 @@ analysis.notes.jack;         // indexes of the notes counted as jacks, for highl
 | `gachi` | ガチ押し | Chords of 2 or more keys repeated every 107–150 ms, where they make up the measure. Chords that alternate back and forth count as trills or denim instead |
 | `scratch` | 皿 | Scratches per second |
 | `scratchMix` | 皿複合 | Keys within 110 ms of a scratch (closer counts more), or hit during a BSS |
-| `jack` | 縦連 | The same key again as the next key event, within 130 ms |
+| `jack` | 縦連 | The same key again as the next key event, within 130 ms. Two in a row counts only a little |
 | `trill` | トリル | The same two keys alternating 6 or more times, where they are at least half of the notes |
 | `denim` | デニム | Two chords that share no keys, alternating |
-| `stairs` | 階段 | Single keys moving one way to the neighbouring key, 4 or more times. Steps under 45 ms count as `delay` instead. Swaying between two chords (`denim`) or chords at a medium speed (`gachi`) are not stairs |
+| `stairs` | 階段 | Single keys moving one way to the neighbouring key, 4 or more times. Steps under 45 ms count as `delay` instead. Swaying between two chords (`denim`) or chords at a medium speed (`gachi`) are not stairs, nor are stairs buried in other notes |
 | `doubleStairs` | 二重階段 | Two stairs at the same time, at 60 to 115 ms a step. A short one on its own is a fill and does not count |
 | `charge` | CN | The three below combined. Counts what happens around charge notes, not how many there are |
 | `chargeMix` | CN：絡み | Keys and scratches hit while holding a charge note |

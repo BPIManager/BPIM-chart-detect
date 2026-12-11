@@ -49,7 +49,7 @@ const TWINS: ReadonlySet<ElementId> = new Set(["trill", "denim"]);
 const MAIN_RANK = 83;
 const MAIN_SHARE = 0.11;
 /** 固まって出ることが多い要素は、強い小節の割合の条件をゆるめる */
-const MAIN_SHARE_BY_ELEMENT: Partial<Record<ElementId, number>> = { jack: 0.05, charge: 0.1, doubleStairs: 0.06 };
+const MAIN_SHARE_BY_ELEMENT: Partial<Record<ElementId, number>> = { jack: 0.05, charge: 0.1, doubleStairs: 0.065 };
 
 const mean = (xs: readonly number[]) => (xs.length > 0 ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 const topMean = (xs: readonly number[]) => mean([...xs].sort((a, b) => b - a).slice(0, TOP_MEASURES));
