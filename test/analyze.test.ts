@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { analyzeChart, type ElementId } from "../src";
+import { chart, repeat, seq } from "./helpers";
+
+const hits = (c: Parameters<typeof analyzeChart>[0], e: ElementId) => analyzeChart(c).notes[e]!.length;
+
+describe("縦連", () => {
+  it("続けて来る同じ鍵盤を数える", () => {
+    expect(hits(chart(seq([1, 3, 3, 3, 5])), "jack")).toBe(3);
+  });
+  it("間に別の鍵盤が入るものは数えない（速くても）", () => {
+    expect(hits(chart(seq(repeat([1, 4], 8)), { bpm: 260 }), "jack")).toBe(0);
+  });
+  it("間の皿は、鍵盤とみなさない", () => {
+    expect(hits(chart(seq([3, 0, 3], { step: 4 })), "jack")).toBe(2);
+  });
+});
+
+describe("トリル・デニム", () => {
+  it("6 回以上続く交互を、トリルとする", () => {
+    expect(hits(chart(seq(repeat([2, 6], 3))), "trill")).toBe(6);
+    expect(hits(chart(seq([2, 6, 2, 6, 2])), "trill")).toBe(0);
+  });
+  it("2 つ押しどうしの交互はデニムで、トリルには数えない", () => {
+    const c = chart(seq(repeat([[1, 3], [2, 5]], 4)));
+    expect(hits(c, "denim")).toBe(16);
+    expect(hits(c, "trill")).toBe(0);
+  });
+  it("重なる鍵盤がある交互は、デニムではない", () => {
+    expect(hits(chart(seq(repeat([[1, 3], [3, 5]], 4))), "denim")).toBe(0);
+  });
+});
+
+describe("階段・二重階段", () => {
+  it("隣へ 4 回以上動く並びを、階段とする", () => {
+    expect(hits(chart(seq([1, 2, 3, 4])), "stairs")).toBe(4);
+    expect(hits(chart(seq([1, 2, 3, 5])), "stairs")).toBe(0);
+  });
+  it("2 つの階段が同時に動くものを、二重階段とする", () => {
+    expect(hits(chart(seq([[1, 3], [2, 4], [3, 5], [4, 6]])), "doubleStairs")).toBe(8);
+  });
+});
+
+describe("ガチ押し", () => {
+  it("中くらいの速さで続く 2 つ押しを数える", () => {
+    const c = chart(seq(repeat([[1, 4], [2, 5], [3, 7], [1, 6]], 4)), { bpm: 120 });
+    expect(analyzeChart(c).values.gachi[0]).toBeGreaterThan(0);
+  });
+  it("速すぎる 2 つ押しは数えない", () => {
+    const c = chart(seq(repeat([[1, 4], [2, 5], [3, 7], [1, 6]], 4)), { bpm: 180 });
+    expect(analyzeChart(c).values.gachi[0]).toBe(0);
+  });
+});
+
+describe("CN", () => {
+  it("押しながら叩くノーツを絡み、2 本押しながらなら多重に数える", () => {
+    const c = chart(seq([3, 4, 5], { from: 16 }), { holds: [{ lane: 1, from: 0, to: 64 }, { lane: 7, from: 0, to: 64 }] });
+    expect(hits(c, "chargeMix")).toBe(3);
+    expect(hits(c, "chargeMulti")).toBe(3);
+  });
+  it("同時に押して同時に離す CN は、時間差ではない", () => {
+    expect(hits(chart([], { holds: [{ lane: 1, from: 0, to: 64 }, { lane: 7, from: 0, to: 64 }] }), "chargeStagger")).toBe(0);
+    expect(hits(chart([], { holds: [{ lane: 1, from: 0, to: 64 }, { lane: 7, from: 16, to: 80 }] }), "chargeStagger")).toBeGreaterThan(0);
+  });
+});
+
+describe("ズレ・ディレイ", () => {
+  const zure = Array.from({ length: 8 }, (_, i) => [
+    { at: i * 32, lanes: [1] },
+    { at: i * 32 + 3, lanes: [5] },
+  ]).flat();
+  it("まわりより十分に狭い 2 個を、ズレとする", () => {
+    expect(hits(chart(zure), "zure")).toBe(16);
+  });
+  it("CN の押し離しは、ズレではない", () => {
+    const c = chart(
+      zure.filter((z) => z.lanes[0] === 1),
+      { holds: Array.from({ length: 8 }, (_, i) => ({ lane: 5, from: i * 32 + 3, to: i * 32 + 24 })) },
+    );
+    expect(hits(c, "zure")).toBe(0);
+  });
+  it("皿だけの細かい刻みは、ズレではない", () => {
+    expect(hits(chart(zure.map((z) => ({ ...z, lanes: [0] }))), "zure")).toBe(0);
+  });
+  it("3 連はディレイではない", () => {
+    const c = chart(Array.from({ length: 48 }, (_, i) => ({ at: Math.round((i * 16) / 3), lanes: [(i % 7) + 1] })), { bpm: 140 });
+    expect(hits(c, "delay")).toBe(0);
+  });
+});
+
+describe("小節の値", () => {
+  it("物量は 1 秒あたりのノーツ数で、空の小節は 0", () => {
+    const a = analyzeChart(chart([...seq(repeat([1, 3, 5, 7], 4)), { at: 256, lanes: [1] }], { bpm: 150 }));
+    expect(a.measures).toEqual([1, 2, 3]);
+    expect(a.values.density[0]).toBeCloseTo(16 / 1.6);
+    expect(a.values.density[1]).toBe(0);
+  });
+  it("ノーツのない譜面でも落ちない", () => {
+    expect(analyzeChart(chart([])).measures).toEqual([]);
+  });
+});
