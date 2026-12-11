@@ -43,13 +43,13 @@ const MEASURE_CUTS = 100;
 const MAIN_MAX = 3;
 /** 主な要素の枠に入れない要素（配置の種類ではないため） */
 const NOT_MAIN: ReadonlySet<ElementId> = new Set(["peak"]);
-/** 同じ配置に重なって出る要素。主な要素には強いほうだけを入れる */
-const TWINS: ReadonlySet<ElementId> = new Set(["trill", "denim"]);
 /** 主な要素とみなす、☆12 の譜面の中での位置（average と strength の平均）と強い小節の割合 */
 const MAIN_RANK = 83;
+/** 短く混ざるだけでも位置が高くなる要素は、位置の条件をきびしくする */
+const MAIN_RANK_BY_ELEMENT: Partial<Record<ElementId, number>> = { doubleStairs: 94 };
 const MAIN_SHARE = 0.11;
 /** 固まって出ることが多い要素は、強い小節の割合の条件をゆるめる */
-const MAIN_SHARE_BY_ELEMENT: Partial<Record<ElementId, number>> = { jack: 0.05, charge: 0.1, doubleStairs: 0.065 };
+const MAIN_SHARE_BY_ELEMENT: Partial<Record<ElementId, number>> = { jack: 0.05, charge: 0.1, doubleStairs: 0.065, gachi: 0.08 };
 
 const mean = (xs: readonly number[]) => (xs.length > 0 ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 const topMean = (xs: readonly number[]) => mean([...xs].sort((a, b) => b - a).slice(0, TOP_MEASURES));
@@ -94,10 +94,9 @@ export function summarizeChart(analysis: ChartAnalysis, baseline: Baseline = BAS
   const score = (s: ElementSummary) => (s.average + s.strength) / 2;
   const picked: ElementSummary[] = [];
   for (const s of rows
-    .filter((s) => !NOT_MAIN.has(s.element) && s.share >= (MAIN_SHARE_BY_ELEMENT[s.element] ?? MAIN_SHARE) && score(s) >= MAIN_RANK)
+    .filter((s) => !NOT_MAIN.has(s.element) && s.share >= (MAIN_SHARE_BY_ELEMENT[s.element] ?? MAIN_SHARE) && score(s) >= (MAIN_RANK_BY_ELEMENT[s.element] ?? MAIN_RANK))
     .sort((a, b) => score(b) - score(a) || b.share - a.share)) {
-    const twin = TWINS.has(s.element) && picked.some((p) => TWINS.has(p.element));
-    if (!twin && picked.length < MAIN_MAX) picked.push(s);
+    if (picked.length < MAIN_MAX) picked.push(s);
   }
   picked.forEach((s) => (s.main = true));
   return rows;

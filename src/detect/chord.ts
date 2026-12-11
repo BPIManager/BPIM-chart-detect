@@ -1,12 +1,19 @@
 import { common, disjoint, type Prepared } from "../prepare";
 
-/** ガチ押しとみなす、同時押しどうしの間隔（ms）。16 分で BPM 100〜140 */
+/** ガチ押しとみなす、同時押しどうしの間隔（ms）。16 分で BPM 104〜140、8 分で BPM 207〜280 */
 const GACHI_MIN = 107;
-const GACHI_MAX = 150;
+const GACHI_MAX = 145;
 /** これより速い間隔が混ざる所は、ガチ押しとみなさない（ms の余裕） */
 const GACHI_MARGIN = 1;
-/** 前後この数のイベントのうち、半分以上が 2 つ押し以上のとき */
+/** 同時押しがこの数だけ途切れずに続けば、ガチ押しとみなす */
+const GACHI_LEN = 4;
+/** これより遅い所は、途切れずに続くものだけを数える。同じ鍵盤を続けて押すものは、途切れたとみなす */
+const GACHI_SLOW = 135;
+/** 前後この数のイベントの、半分以上が 2 つ押し以上で、平均の個数が GACHI_THICK 以上なら、1 つ押しが混ざってもよい */
 const GACHI_WINDOW = 4;
+const GACHI_THICK = 2;
+/** 1 つ押しが混ざるときの、間隔（ms）の下限。これより速いと、交互に叩く形になる */
+const GACHI_LOOSE_MIN = 113;
 /** デニムの A から次の A までの長さ（ms） */
 const DENIM_MAX = 340;
 const DENIM_SHORT_WEIGHT = 0.4;
@@ -24,20 +31,34 @@ export const detectChord = ({ notes, events, eventOf }: Prepared): number[] =>
   notes.map((n, i) => (n.lane > 0 ? Math.max(events[eventOf[i]!]!.keys.size - 2, 0) : 0));
 
 /**
- * ガチ押し: 2 つ以上の同時押しが、中くらいの速さで続く。同じ形へ交互に戻るものは数えない
+ * ガチ押し: 2 つ以上の同時押しが、中くらいの速さで途切れずに続く。同じ形へ交互に戻るものは数えない
  * @param alternating ノーツ → トリルかデニムの一部か
  */
 export function detectGachi({ notes, events, eventOf, keyEvents }: Prepared, alternating: readonly boolean[]): number[] {
-  const at = new Map(keyEvents.map((e, x) => [e, x]));
-  const value = events.map((ev, e) => {
-    if (ev.keys.size < 2 || ev.notes.filter((i) => alternating[i]).length * 2 >= ev.notes.length) return 0;
-    const gaps = [e > 0 ? gapMs(events[e - 1]!, ev) : null, e + 1 < events.length ? gapMs(ev, events[e + 1]!) : null].filter((g) => g !== null);
-    if (!gaps.some((g) => g >= GACHI_MIN && g <= GACHI_MAX) || gaps.some((g) => g < GACHI_MIN - GACHI_MARGIN)) return 0;
-    const x = at.get(e)!;
-    const around = keyEvents.slice(Math.max(0, x - GACHI_WINDOW), x + GACHI_WINDOW + 1);
-    const wide = around.filter((y) => events[y]!.keys.size >= 2).length;
-    return wide / around.length >= 0.5 ? (ev.keys.size - 1) / ev.keys.size : 0;
+  const ev = (x: number) => events[keyEvents[x]!]!;
+  const linked = (x: number) => {
+    if (x < 1 || x >= keyEvents.length || ev(x).keys.size < 2 || ev(x - 1).keys.size < 2) return false;
+    const gap = gapMs(ev(x - 1), ev(x));
+    if (gap < GACHI_MIN - GACHI_MARGIN || gap > GACHI_MAX) return false;
+    return gap <= GACHI_SLOW || disjoint(ev(x).keys, ev(x - 1).keys);
+  };
+  const hit = new Set<number>();
+  for (let x = 1; x < keyEvents.length; x++) {
+    if (!linked(x)) continue;
+    let y = x;
+    while (linked(y + 1)) y++;
+    if (y - x + 2 >= GACHI_LEN) for (let q = x - 1; q <= y; q++) hit.add(keyEvents[q]!);
+    x = y;
+  }
+  keyEvents.forEach((e, x) => {
+    const gaps = [events[e - 1], events[e + 1]].flatMap((o) => (o ? [Math.abs(gapMs(events[e]!, o))] : []));
+    if (gaps.some((g) => g < GACHI_MIN - GACHI_MARGIN) || !gaps.some((g) => g >= GACHI_LOOSE_MIN && g <= GACHI_SLOW)) return;
+    const around = keyEvents.slice(Math.max(0, x - GACHI_WINDOW), x + GACHI_WINDOW + 1).map((y) => events[y]!.keys.size);
+    if (around.filter((n) => n >= 2).length * 2 >= around.length && around.reduce((s, n) => s + n, 0) / around.length >= GACHI_THICK) hit.add(e);
   });
+  const value = events.map(({ keys, notes: ids }, e) =>
+    hit.has(e) && keys.size >= 2 && ids.filter((i) => alternating[i]).length * 2 < ids.length ? (keys.size - 1) / keys.size : 0,
+  );
   return notes.map((n, i) => (n.lane > 0 ? value[eventOf[i]!]! : 0));
 }
 

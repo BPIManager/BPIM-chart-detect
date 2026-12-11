@@ -8,7 +8,6 @@ export const ELEMENTS = [
   "scratchMix",
   "jack",
   "trill",
-  "denim",
   "stairs",
   "doubleStairs",
   "charge",
@@ -32,7 +31,6 @@ export const ELEMENT_LABELS: Record<ElementId, string> = {
   scratchMix: "皿複合",
   jack: "縦連",
   trill: "トリル",
-  denim: "デニム",
   stairs: "階段",
   doubleStairs: "二重階段",
   charge: "CN",
@@ -51,7 +49,7 @@ export const CHART_ELEMENTS = ELEMENTS.filter((e) => !["chargeMix", "chargeMulti
 export const NOTE_ELEMENTS = ELEMENTS.filter((e) => !["density", "peak", "soflan"].includes(e));
 
 /** 出る小節が限られる要素。強さの順位は、その要素がある小節の中で付ける */
-export const SPARSE_ELEMENTS: ReadonlySet<ElementId> = new Set(["jack", "denim", "charge", "chargeMix", "chargeMulti", "chargeStagger"]);
+export const SPARSE_ELEMENTS: ReadonlySet<ElementId> = new Set(["jack", "charge", "chargeMix", "chargeMulti", "chargeStagger"]);
 
 /**
  * 鍵盤の並び替え（RANDOM）で変わる要素。

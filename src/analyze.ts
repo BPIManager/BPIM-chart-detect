@@ -25,8 +25,8 @@ const PEAK_SEC = 0.35;
 /** これより軽く数えたノーツには、印を付けない */
 const MARK_MIN = 0.25;
 /** ガチ押しと認める、小節の中のイベント数と割合 */
-const GACHI_EVENTS = 5;
-const GACHI_SHARE = 0.5;
+const GACHI_EVENTS = 4;
+const GACHI_SHARE = 0.4;
 
 /** 譜面から、小節ごとの要素の強さを出す */
 export function analyzeChart(chart: ChartInput): ChartAnalysis {
@@ -75,7 +75,7 @@ function detectPresses(p: Prepared) {
   const trill = detectTrill(p);
   const gachi = detectGachi(
     p,
-    trill.map((v, i) => v > 0 || denim[i]! > 0),
+    trill.map((v, i) => v > 0 || denim[i]! >= 1),
   );
   const { stairs, doubleStairs, doubleFast } = detectStairs(p, denim, gachi);
   return {
@@ -83,9 +83,8 @@ function detectPresses(p: Prepared) {
     gachi,
     ...detectScratch(p),
     jack: detectJack(p),
-    // デニム・二重階段としてすでに数えたノーツは、トリルに数えない
-    trill: trill.map((v, i) => (doubleStairs[i]! > 0 || denim[i]! >= 1 ? 0 : v)),
-    denim,
+    // 二重階段としてすでに数えたノーツは、トリルに数えない
+    trill: trill.map((v, i) => (doubleStairs[i]! > 0 ? 0 : v)),
     stairs,
     doubleStairs,
     zure: detectZure(p),

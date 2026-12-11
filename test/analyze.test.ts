@@ -23,7 +23,7 @@ describe("縦連", () => {
   });
 });
 
-describe("トリル・デニム", () => {
+describe("トリル", () => {
   it("6 回以上続く交互を、トリルとする", () => {
     expect(hits(chart(seq(repeat([2, 6], 3))), "trill")).toBe(6);
     expect(hits(chart(seq([2, 6, 2, 6, 2])), "trill")).toBe(0);
@@ -32,13 +32,8 @@ describe("トリル・デニム", () => {
     expect(hits(chart(seq([[1, 4, 7], [2, 4], [1, 5, 7], [2, 6], [1, 4], [2, 5], [1, 4, 6]])), "trill")).toBe(0);
     expect(hits(chart(seq([[1, 5], [3, 6], [1, 7], [2, 5], [1, 4], [3, 6]])), "trill")).toBe(0);
   });
-  it("2 つ押しどうしの交互はデニムで、トリルには数えない", () => {
-    const c = chart(seq(repeat([[1, 3], [2, 5]], 4)));
-    expect(hits(c, "denim")).toBe(16);
-    expect(hits(c, "trill")).toBe(0);
-  });
-  it("重なる鍵盤がある交互は、デニムではない", () => {
-    expect(hits(chart(seq(repeat([[1, 3], [3, 5]], 4))), "denim")).toBe(0);
+  it("2 つ押しどうしの交互も、トリルとする", () => {
+    expect(hits(chart(seq(repeat([[1, 3], [2, 5]], 4))), "trill")).toBe(16);
   });
 });
 
@@ -62,7 +57,6 @@ describe("階段・二重階段", () => {
   });
   it("押す鍵盤が少し変わっても、行き来しているだけのデニムは階段ではない", () => {
     const c = chart(seq([[3, 5, 7], [4, 6], [1, 5, 7], [4, 6], [3, 5, 7], [2, 4, 6], [3, 5], [1, 4, 6]]));
-    expect(hits(c, "denim")).toBeGreaterThan(0);
     expect(hits(c, "stairs")).toBe(0);
     expect(hits(c, "doubleStairs")).toBe(0);
   });
@@ -91,6 +85,15 @@ describe("ガチ押し", () => {
   it("交互に戻る 2 つ押しは、トリルやデニムなので数えない", () => {
     expect(analyzeChart(chart(seq(repeat([[1, 4], 2], 8)), { bpm: 138 })).values.gachi[0]).toBe(0);
     expect(analyzeChart(chart(seq(repeat([[4, 7], [3, 6]], 8)), { bpm: 138 })).values.gachi[0]).toBe(0);
+  });
+  it("8 分の 2 つ押しは、BPM 207 より遅ければ数えない", () => {
+    const at = (bpm: number) => analyzeChart(chart(seq([[1, 4], [2, 5], [3, 7], [1, 6], [2, 5], [4, 7], [3, 6], [1, 5]], { step: 16 }), { bpm })).values.gachi[0]!;
+    expect(at(255)).toBeGreaterThan(0);
+    expect(at(200)).toBe(0);
+  });
+  it("少し遅い所では、1 つ押しが混ざるものを数えない", () => {
+    const c = chart(seq([[1, 4, 6], 3, [2, 5, 6], 4, [3, 6, 7], [1, 3], [2, 5, 7], 3], { step: 16 }), { bpm: 216 });
+    expect(analyzeChart(c).values.gachi[0]).toBe(0);
   });
   it("速すぎる 2 つ押しは数えない", () => {
     const c = chart(seq(repeat([[1, 4], [2, 5], [3, 7], [1, 6]], 4)), { bpm: 180 });

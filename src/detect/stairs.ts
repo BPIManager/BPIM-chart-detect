@@ -6,8 +6,8 @@ const STEP_MAX = 150;
 const STAIRS_LEN = 4;
 /** 間隔がこの割合より変わったら、別の階段とみなす */
 const STEP_TOLERANCE = 0.25;
-/** 二重階段の 1 段の間隔（ms）の平均の上限。これより遅いものは、ただの同時押しの並び */
-const DOUBLE_STEP_MAX = 115;
+/** 二重階段の 1 段の間隔（ms）の平均の上限。これより遅いものは、ガチ押しか、ただの同時押しの並び */
+const DOUBLE_STEP_MAX = 100;
 /** 1 回きりの二重階段とみなす段数と、次の二重階段までの間隔（ms）。おかずなので、二重階段に数えない */
 const LONE_LEN = 4;
 const LONE_GAP = 2000;
