@@ -114,31 +114,6 @@ export function detectDelay({ notes, events, eventOf }: Prepared): number[] {
   return notes.map((_, i) => (hit[eventOf[i]!] ? 1 : 0));
 }
 
-/** 混フレ: 1 拍の長さ・見る拍数・それぞれの刻みの裏のノーツの下限・続く拍数の下限 */
-const BEAT = 32;
-const MIXED_SPAN = 2;
-const MIXED_EACH = 2;
-const MIXED_BEATS = 2;
-
-/** 混フレ: 16 分・32 分の刻みと、12 分・24 分の刻みが、同じ 2 拍の中に混ざる鍵盤 */
-export function detectMixed({ notes, events, keyEvents }: Prepared): number[] {
-  const out = notes.map(() => 0);
-  const on = (p: number, u: number) => Math.abs(p / u - Math.round(p / u)) * u < 0.6;
-  const kind = (abs: number) => (on(abs, SIXTEENTH * 2) ? 0 : on(abs, SIXTEENTH / 2) ? 1 : on(abs, TRIPLET) ? 2 : 0);
-  const beats = Map.groupBy(keyEvents, (e) => Math.floor(events[e]!.abs / BEAT));
-  const mixed = new Set<number>();
-  for (const b of beats.keys()) {
-    const kinds = Array.from({ length: MIXED_SPAN }, (_, d) => beats.get(b + d) ?? []).flat().map((e) => kind(events[e]!.abs));
-    if (kinds.filter((k) => k === 1).length >= MIXED_EACH && kinds.filter((k) => k === 2).length >= MIXED_EACH) mixed.add(b);
-  }
-  for (const [b, list] of beats) {
-    const near = Array.from({ length: MIXED_BEATS * 2 + 1 }, (_, d) => b - MIXED_BEATS - 1 + d).filter((x) => mixed.has(x)).length;
-    if (!(mixed.has(b) || mixed.has(b - 1)) || near < MIXED_BEATS) continue;
-    for (const e of list) for (const i of events[e]!.notes) if (notes[i]!.lane > 0) out[i] = 1;
-  }
-  return out;
-}
-
 /** 高速乱打: 速いとみなす 16 分の間隔（ms）の上限・下限、鍵盤の散らばりを見る前後のイベント数と、必要な鍵盤の種類 */
 const SPEED_GAP = 76;
 const SPEED_GAP_MIN = 45;

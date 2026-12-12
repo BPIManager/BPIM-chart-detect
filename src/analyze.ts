@@ -1,7 +1,7 @@
 import { detectCharge } from "./detect/charge";
 import { detectChord, detectDenim, detectGachi, detectSway } from "./detect/chord";
 import { detectAxis, detectJack, detectTrill } from "./detect/repeat";
-import { detectDelay, detectHane, detectMixed, detectSpeed, detectZure } from "./detect/rhythm";
+import { detectDelay, detectHane, detectSpeed, detectZure } from "./detect/rhythm";
 import { detectScratch } from "./detect/scratch";
 import { detectSoflan } from "./detect/soflan";
 import { detectStairs } from "./detect/stairs";
@@ -95,10 +95,8 @@ function detectPresses(p: Prepared) {
     denim: denim.map((v, i) => (doubleStairs[i]! > 0 ? 0 : v)),
     stairs,
     doubleStairs,
-    zure,
-    // ズレ・ディレイとして数えたノーツは、ハネに数えない
-    hane: detectHane(p).map((v, i) => (zure[i]! > 0 || delay[i]! > 0 ? 0 : v)),
-    mixed: detectMixed(p),
+    // ハネ（長短が交互に続く刻み）もズレに含める。ディレイとして数えたノーツは除く
+    zure: detectHane(p).map((v, i) => Math.max(zure[i]!, delay[i]! > 0 ? 0 : v)),
     speed: detectSpeed(p),
     delay,
   };

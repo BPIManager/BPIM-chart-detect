@@ -183,21 +183,21 @@ describe("24 分の刻み", () => {
   });
 });
 
-describe("ハネ", () => {
+describe("ズレ・ハネ", () => {
   /** 8 分を 2:1 に分けた刻み（シャッフル） */
   const shuffle = (long: number) => chart(Array.from({ length: 32 }, (_, i) => ({ at: Math.floor(i / 2) * 16 + (i % 2) * long, lanes: [(i % 7) + 1] })), { bpm: 150 });
-  it("長短が交互に続き、16 分に乗らない刻みをハネとする", () => {
-    expect(hits(shuffle(32 / 3), "hane")).toBeGreaterThan(24);
+  it("長短が交互に続き、16 分に乗らない刻みをズレ・ハネとする", () => {
+    expect(hits(shuffle(32 / 3), "zure")).toBeGreaterThan(24);
   });
-  it("付点 8 分と 16 分のように、16 分に乗る長短はハネではない", () => {
-    expect(hits(chart(Array.from({ length: 32 }, (_, i) => ({ at: Math.floor(i / 2) * 32 + (i % 2) * 24, lanes: [(i % 7) + 1] }))), "hane")).toBe(0);
+  it("付点 8 分と 16 分のように、16 分に乗る長短はズレ・ハネではない", () => {
+    expect(hits(chart(Array.from({ length: 32 }, (_, i) => ({ at: Math.floor(i / 2) * 32 + (i % 2) * 24, lanes: [(i % 7) + 1] }))), "zure")).toBe(0);
   });
-  it("8 分のあとに 3 連の詰めが来る並びはハネではない", () => {
+  it("8 分のあとに 3 連の詰めが来る並びはズレ・ハネではない", () => {
     const fill = Array.from({ length: 8 }, (_, k) => [0, 16, 32, 32 + 16 / 3, 32 + 32 / 3].map((p, j) => ({ at: Math.round(k * 64 + p), lanes: [j + 2] }))).flat();
-    expect(hits(chart(fill, { bpm: 160 }), "hane")).toBe(0);
+    expect(hits(chart(fill, { bpm: 160 }), "zure")).toBe(0);
   });
-  it("均等な 12 分の刻みはハネではない", () => {
-    expect(hits(chart(Array.from({ length: 24 }, (_, i) => ({ at: (i * 32) / 3, lanes: [(i % 7) + 1] }))), "hane")).toBe(0);
+  it("均等な 12 分の刻みはズレ・ハネではない", () => {
+    expect(hits(chart(Array.from({ length: 24 }, (_, i) => ({ at: (i * 32) / 3, lanes: [(i % 7) + 1] }))), "zure")).toBe(0);
   });
 });
 
@@ -228,16 +228,6 @@ describe("高速乱打", () => {
   });
   it("2 つの鍵盤の行き来は高速乱打ではない", () => {
     expect(hits(chart(seq(repeat([1, 3], 14)), { bpm: 200 }), "speed")).toBe(0);
-  });
-});
-
-describe("混フレ", () => {
-  it("16 分の裏と 12 分の裏が同じ 2 拍に混ざる所を混フレとする", () => {
-    const beat = (b: number) => [0, 8, 24, 32 / 3, 64 / 3].map((p, j) => ({ at: Math.round(b * 32 + p), lanes: [j + 1] }));
-    expect(hits(chart(Array.from({ length: 8 }, (_, b) => beat(b)).flat()), "mixed")).toBeGreaterThan(20);
-  });
-  it("16 分だけの刻みは混フレではない", () => {
-    expect(hits(chart(seq(repeat([1, 2, 3, 4, 5, 6, 7], 6))), "mixed")).toBe(0);
   });
 });
 
