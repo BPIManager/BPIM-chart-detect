@@ -102,9 +102,13 @@ function extremity(value: number, cuts: Cuts): number {
   return usual > 0 ? Math.min(EXTREME_MAX, Math.max(1, Math.sqrt(value / usual))) : 1;
 }
 
-/** 値が、基準の上位 10% の値の何倍か */
-function scaleOf(value: number, cuts: Cuts): number {
-  const cut = cuts[Math.floor(SCALE_CUT * cuts.length) - 1] ?? 0;
+/**
+ * 値が、基準の上位 10% の値の何倍か。
+ * @param presentOnly その要素がある譜面だけの中で測る（出ない譜面が多いと、上位 10% の値が小さくなりすぎるため）
+ */
+function scaleOf(value: number, cuts: Cuts, presentOnly = false): number {
+  const from = presentOnly ? cuts.findIndex((c) => c > 0) : 0;
+  const cut = from < 0 ? 0 : (cuts[from + Math.floor(SCALE_CUT * (cuts.length - from)) - 1] ?? 0);
   return cut > 0 ? Number((value / cut).toFixed(3)) : 0;
 }
 
@@ -129,7 +133,7 @@ export function summarizeChart(analysis: ChartAnalysis, baseline: Baseline = BAS
       element,
       strength: best((e) => at(baseline.chart[e].top, topMean(analysis.values[e]))),
       average: best((e) => at(baseline.chart[e].mean, mean(analysis.values[e]))),
-      scale: best((e) => scaleOf(topMean(analysis.values[e]), baseline.chart[e].top)),
+      scale: best((e) => scaleOf(topMean(analysis.values[e]), baseline.chart[e].top, e !== element)),
       share: Math.max(strongShare(r, r.map(() => 1)), WEIGHTED.has(element) ? strongShare(r, weights.map((w, i) => w * extremity(values[i]!, baseline.measure[element]))) : 0),
       main: false,
       sections: strongRuns(r)
