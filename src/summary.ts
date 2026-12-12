@@ -29,7 +29,7 @@ export type ElementSummary = {
   strength: number;
   /** 全小節の平均を、☆12 の譜面と比べた位置（0〜100） */
   average: number;
-  /** 強い 8 小節の平均が、☆12 の譜面の上位 10% の値の何倍か。位置が 100 で頭打ちになる上位どうしを比べるのに使う */
+  /** 強い 8 小節の平均が、☆12 の譜面の上位 10% の値の何倍か（COUNTED の要素は全小節の平均の倍率との高いほう）。位置が 100 で頭打ちになる上位どうしを比べるのに使う */
   scale: number;
   /** 強い小節の割合（0〜1）。WEIGHTED の要素では、密度が高くとくに強い小節を重く数える */
   share: number;
@@ -60,6 +60,8 @@ const WIDE_SHARE = 0.22;
 const WIDE_RANK = 70;
 /** 主な要素を選ぶときに、強い小節の割合を位置に足す重み */
 const SHARE_WEIGHT = 30;
+/** 山がなくても、曲全体の数がそのまま難しさになる要素。倍率を全小節の平均でも測る */
+const COUNTED: ReadonlySet<ElementId> = new Set(["scratch", "scratchMix"]);
 /** 皿複合の値が皿の値のこの倍数以上なら、皿のほとんどに鍵盤が付く譜面とみなす */
 const MIX_RATIO = 1.6;
 
@@ -133,7 +135,12 @@ export function summarizeChart(analysis: ChartAnalysis, baseline: Baseline = BAS
       element,
       strength: best((e) => at(baseline.chart[e].top, topMean(analysis.values[e]))),
       average: best((e) => at(baseline.chart[e].mean, mean(analysis.values[e]))),
-      scale: best((e) => scaleOf(topMean(analysis.values[e]), baseline.chart[e].top, e !== element)),
+      scale: best((e) =>
+        Math.max(
+          scaleOf(topMean(analysis.values[e]), baseline.chart[e].top, e !== element),
+          COUNTED.has(e) ? scaleOf(mean(analysis.values[e]), baseline.chart[e].mean) : 0,
+        ),
+      ),
       share: Math.max(strongShare(r, r.map(() => 1)), WEIGHTED.has(element) ? strongShare(r, weights.map((w, i) => w * extremity(values[i]!, baseline.measure[element]))) : 0),
       main: false,
       sections: strongRuns(r)

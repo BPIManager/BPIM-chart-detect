@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyzeChart, type ElementId } from "../src";
+import { detectScratch } from "../src/detect/scratch";
+import { prepare } from "../src/prepare";
 import { chart, repeat, seq } from "./helpers";
 
 const hits = (c: Parameters<typeof analyzeChart>[0], e: ElementId) => analyzeChart(c).notes[e]!.length;
@@ -244,9 +246,21 @@ describe("高速乱打", () => {
   });
 });
 
+const total = (c: ReturnType<typeof chart>, e: "scratch" | "scratchMix") => detectScratch(prepare(c))[e].reduce((s, x) => s + x, 0);
+
+describe("皿", () => {
+  it("間隔の短い連皿は軽く数える", () => {
+    expect(total(chart(seq(repeat([0], 16), { step: 16 }), { bpm: 150 }), "scratch")).toBe(16);
+    expect(total(chart(seq(repeat([0], 16)), { bpm: 210 }), "scratch")).toBeLessThan(12);
+  });
+});
+
 describe("皿複合", () => {
   it("皿と同時か、すぐ近くの鍵盤を数える", () => {
     expect(hits(chart(seq([[0, 3], 1, 5], { step: 16 })), "scratchMix")).toBe(1);
+  });
+  it("皿と同時の同時押しは、鍵盤の数だけ数えず 1 回の動きとして数える", () => {
+    expect(total(chart(seq([[0, 1, 3, 4, 6]], { step: 16 })), "scratchMix")).toBeCloseTo(1.75);
   });
 });
 
