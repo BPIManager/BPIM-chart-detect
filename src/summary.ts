@@ -1,5 +1,5 @@
 import type { ChartAnalysis } from "./analyze";
-import { CHART_ELEMENTS, ELEMENTS, SPARSE_ELEMENTS, type ElementId } from "./elements";
+import { CHART_ELEMENTS, ELEMENTS, MERGED_INTO, SPARSE_ELEMENTS, type ElementId } from "./elements";
 import { buildCuts, fractionBelow, rankMeasure, STRONG, strongRuns, type Cuts } from "./rank";
 import { BASELINE } from "./baseline";
 
@@ -87,10 +87,14 @@ export function buildBaseline(analyses: readonly ChartAnalysis[]): Baseline {
   return { charts: analyses.length, measure, chart };
 }
 
-/** 要素 → 小節ごとの順位（0〜100。analysis.measures と同じ並び） */
+/** 要素 → 小節ごとの順位（0〜100。analysis.measures と同じ並び）。まとめた要素は、部分の順位との高いほう */
 export function rankMeasures(analysis: ChartAnalysis, baseline: Baseline = BASELINE): Record<ElementId, number[]> {
-  return Object.fromEntries(ELEMENTS.map((e) => [e, analysis.values[e].map((v) => rankMeasure(e, v, baseline.measure[e]))])) as Record<ElementId, number[]>;
+  const ranks = Object.fromEntries(ELEMENTS.map((e) => [e, analysis.values[e].map((v) => rankMeasure(e, v, baseline.measure[e]))])) as Record<ElementId, number[]>;
+  for (const [part, into] of partsOf) ranks[into] = ranks[into].map((r, i) => Math.max(r, ranks[part][i]!));
+  return ranks;
 }
+
+const partsOf = Object.entries(MERGED_INTO) as [ElementId, ElementId][];
 
 /** とくに強い小節を重く数える倍率（1 以上） */
 function extremity(value: number, cuts: Cuts): number {
@@ -118,11 +122,14 @@ export function summarizeChart(analysis: ChartAnalysis, baseline: Baseline = BAS
     const values = analysis.values[element];
     const r = ranks[element];
     const at = (cuts: Cuts, x: number) => (x > 0 ? fractionBelow(cuts, x) * 100 : 0);
+    // まとめた要素は、部分ごとの基準で測った高いほう
+    const own = [element, ...partsOf.filter(([, into]) => into === element).map(([part]) => part)];
+    const best = (f: (e: ElementId) => number) => Math.max(...own.map(f));
     return {
       element,
-      strength: at(baseline.chart[element].top, topMean(values)),
-      average: at(baseline.chart[element].mean, mean(values)),
-      scale: scaleOf(topMean(values), baseline.chart[element].top),
+      strength: best((e) => at(baseline.chart[e].top, topMean(analysis.values[e]))),
+      average: best((e) => at(baseline.chart[e].mean, mean(analysis.values[e]))),
+      scale: best((e) => scaleOf(topMean(analysis.values[e]), baseline.chart[e].top)),
       share: Math.max(strongShare(r, r.map(() => 1)), WEIGHTED.has(element) ? strongShare(r, weights.map((w, i) => w * extremity(values[i]!, baseline.measure[element]))) : 0),
       main: false,
       sections: strongRuns(r)

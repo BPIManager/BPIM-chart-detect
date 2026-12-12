@@ -5,7 +5,7 @@ import { detectDelay, detectHane, detectMidSpeed, detectSpeed, detectZure } from
 import { detectScratch } from "./detect/scratch";
 import { detectSoflan } from "./detect/soflan";
 import { detectStairs } from "./detect/stairs";
-import { ELEMENTS, NOTE_ELEMENTS, type ElementId } from "./elements";
+import { ELEMENTS, MERGED_INTO, NOTE_ELEMENTS, type ElementId } from "./elements";
 import { prepare, type Prepared } from "./prepare";
 import type { ChartInput } from "./types";
 
@@ -62,6 +62,8 @@ export function analyzeChart(chart: ChartInput): ChartAnalysis {
       else values[e].push(ids.reduce((s, i) => s + perNote[e]![i]!, 0) / sec);
     }
   }
+  // まとめた要素の印は、部分の印も合わせて付ける
+  for (const [part, into] of Object.entries(MERGED_INTO) as [ElementId, ElementId][]) perNote[into] = perNote[into]!.map((v, i) => Math.max(v, perNote[part]![i]!));
   return {
     measures,
     measureMs: measures.map((m) => chart.measureMs[m]!),
@@ -95,8 +97,9 @@ function detectPresses(p: Prepared) {
     denim: denim.map((v, i) => (doubleStairs[i]! > 0 ? 0 : v)),
     stairs,
     doubleStairs,
-    // ハネ（長短が交互に続く刻み）もズレに含める。ディレイとして数えたノーツは除く
-    zure: detectHane(p).map((v, i) => Math.max(zure[i]!, delay[i]! > 0 ? 0 : v)),
+    zure,
+    // ズレ・ディレイとして数えたノーツは、ハネに数えない
+    hane: detectHane(p).map((v, i) => (zure[i]! > 0 || delay[i]! > 0 ? 0 : v)),
     speed: detectSpeed(p),
     midSpeed: detectMidSpeed(p),
     delay,

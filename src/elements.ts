@@ -19,6 +19,7 @@ export const ELEMENTS = [
   "chargeMulti",
   "chargeStagger",
   "zure",
+  "hane",
   "delay",
   "soflan",
 ] as const;
@@ -46,18 +47,25 @@ export const ELEMENT_LABELS: Record<ElementId, string> = {
   chargeMulti: "CN：多重",
   chargeStagger: "CN：時間差",
   zure: "ズレ・ハネ",
+  hane: "ハネ",
   delay: "ディレイ",
   soflan: "ソフラン",
 };
 
+/**
+ * 別々の基準で強さを測り、強いほうを 1 つの要素として出すもの（部分 → まとめ先）。
+ * ハネはズレと値の出方が違うので、足し合わせると、ズレだけの譜面が弱く出る
+ */
+export const MERGED_INTO: Partial<Record<ElementId, ElementId>> = { hane: "zure" };
+
 /** 曲どうしを比べる単位の要素（CN の内訳は CN にまとめる） */
-export const CHART_ELEMENTS = ELEMENTS.filter((e) => !["chargeMix", "chargeMulti", "chargeStagger"].includes(e));
+export const CHART_ELEMENTS = ELEMENTS.filter((e) => !["chargeMix", "chargeMulti", "chargeStagger"].includes(e) && !MERGED_INTO[e]);
 
 /** ノーツに印を付けられる要素（小節の値だけを持つ物量・ピーク・ソフランを除く） */
-export const NOTE_ELEMENTS = ELEMENTS.filter((e) => !["density", "peak", "soflan"].includes(e));
+export const NOTE_ELEMENTS = ELEMENTS.filter((e) => !["density", "peak", "soflan"].includes(e) && !MERGED_INTO[e]);
 
 /** 出る小節が限られる要素。強さの順位は、その要素がある小節の中で付ける */
-export const SPARSE_ELEMENTS: ReadonlySet<ElementId> = new Set(["jack", "charge", "chargeMix", "chargeMulti", "chargeStagger", "speed", "midSpeed"]);
+export const SPARSE_ELEMENTS: ReadonlySet<ElementId> = new Set(["jack", "charge", "chargeMix", "chargeMulti", "chargeStagger", "speed", "midSpeed", "hane"]);
 
 /**
  * 鍵盤の並び替え（RANDOM）で変わる要素。
