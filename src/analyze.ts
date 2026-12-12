@@ -1,7 +1,7 @@
 import { detectCharge } from "./detect/charge";
 import { detectChord, detectDenim, detectGachi, detectSway } from "./detect/chord";
 import { detectJack, detectTrill } from "./detect/repeat";
-import { detectDelay, detectZure } from "./detect/rhythm";
+import { detectDelay, detectHane, detectZure } from "./detect/rhythm";
 import { detectScratch } from "./detect/scratch";
 import { detectSoflan } from "./detect/soflan";
 import { detectStairs } from "./detect/stairs";
@@ -80,6 +80,9 @@ function detectPresses(p: Prepared) {
     trill.map((v, i) => v > 0 || sway[i]! > 0),
   );
   const { stairs, doubleStairs, doubleFast } = detectStairs(p, sway, gachi);
+  const zure = detectZure(p);
+  // 速い階段や二重トリルとしてすでに数えたノーツは、ディレイに数えない
+  const delay = detectDelay(p).map((v, i) => (stairs[i]! > 1 || denim[i]! > 0 ? 0 : Math.max(v, doubleFast[i]!)));
   return {
     chord: detectChord(p),
     gachi,
@@ -90,9 +93,10 @@ function detectPresses(p: Prepared) {
     denim: denim.map((v, i) => (doubleStairs[i]! > 0 ? 0 : v)),
     stairs,
     doubleStairs,
-    zure: detectZure(p),
-    // 速い階段や二重トリルとしてすでに数えたノーツは、ディレイに数えない
-    delay: detectDelay(p).map((v, i) => (stairs[i]! > 1 || denim[i]! > 0 ? 0 : Math.max(v, doubleFast[i]!))),
+    zure,
+    // ズレ・ディレイとして数えたノーツは、ハネに数えない
+    hane: detectHane(p).map((v, i) => (zure[i]! > 0 || delay[i]! > 0 ? 0 : v)),
+    delay,
   };
 }
 

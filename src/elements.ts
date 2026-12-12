@@ -16,6 +16,7 @@ export const ELEMENTS = [
   "chargeMulti",
   "chargeStagger",
   "zure",
+  "hane",
   "delay",
   "soflan",
 ] as const;
@@ -40,6 +41,7 @@ export const ELEMENT_LABELS: Record<ElementId, string> = {
   chargeMulti: "CN：多重",
   chargeStagger: "CN：時間差",
   zure: "ズレ",
+  hane: "ハネ",
   delay: "ディレイ",
   soflan: "ソフラン",
 };
@@ -51,7 +53,7 @@ export const CHART_ELEMENTS = ELEMENTS.filter((e) => !["chargeMix", "chargeMulti
 export const NOTE_ELEMENTS = ELEMENTS.filter((e) => !["density", "peak", "soflan"].includes(e));
 
 /** 出る小節が限られる要素。強さの順位は、その要素がある小節の中で付ける */
-export const SPARSE_ELEMENTS: ReadonlySet<ElementId> = new Set(["jack", "charge", "chargeMix", "chargeMulti", "chargeStagger"]);
+export const SPARSE_ELEMENTS: ReadonlySet<ElementId> = new Set(["jack", "charge", "chargeMix", "chargeMulti", "chargeStagger", "hane"]);
 
 /**
  * 鍵盤の並び替え（RANDOM）で変わる要素。

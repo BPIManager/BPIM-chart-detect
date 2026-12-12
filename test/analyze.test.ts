@@ -183,6 +183,20 @@ describe("24 分の刻み", () => {
   });
 });
 
+describe("ハネ", () => {
+  /** 8 分を 2:1 に分けた刻み（シャッフル） */
+  const shuffle = (long: number) => chart(Array.from({ length: 32 }, (_, i) => ({ at: Math.floor(i / 2) * 16 + (i % 2) * long, lanes: [(i % 7) + 1] })), { bpm: 150 });
+  it("長短が交互に続き、16 分に乗らない刻みをハネとする", () => {
+    expect(hits(shuffle(32 / 3), "hane")).toBeGreaterThan(24);
+  });
+  it("付点 8 分と 16 分のように、16 分に乗る長短はハネではない", () => {
+    expect(hits(chart(Array.from({ length: 32 }, (_, i) => ({ at: Math.floor(i / 2) * 32 + (i % 2) * 24, lanes: [(i % 7) + 1] }))), "hane")).toBe(0);
+  });
+  it("均等な 12 分の刻みはハネではない", () => {
+    expect(hits(chart(Array.from({ length: 24 }, (_, i) => ({ at: (i * 32) / 3, lanes: [(i % 7) + 1] }))), "hane")).toBe(0);
+  });
+});
+
 describe("皿複合", () => {
   it("皿と同時か、すぐ近くの鍵盤を数える", () => {
     expect(hits(chart(seq([[0, 3], 1, 5], { step: 16 })), "scratchMix")).toBe(1);

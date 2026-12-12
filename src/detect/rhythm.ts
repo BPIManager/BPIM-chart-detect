@@ -17,6 +17,18 @@ const TRIPLET = 16 / 3;
 /** 16 分の長さ */
 const SIXTEENTH = 8;
 
+/** ハネ: 長短の間隔の比の範囲・短い側の下限（ms）・長い側の上限（ms） */
+const HANE_RATIO_MIN = 1.4;
+const HANE_RATIO_MAX = 3.5;
+const HANE_SHORT_MIN = 55;
+const HANE_LONG_MAX = 400;
+/** ハネ: 前後に見るイベント数・必要な長短の入れ替わりの数・16 分に乗らないノーツの割合 */
+const HANE_REACH = 4;
+const HANE_SWAPS = 3;
+const HANE_OFF = 0.3;
+/** ハネが途切れたとみなす、休みの長さ（ms） */
+const HANE_REST = 500;
+
 /** numpy の percentile（線形補間）と同じ */
 function quantile(xs: number[], q: number): number {
   const s = [...xs].sort((a, b) => a - b);
@@ -44,6 +56,31 @@ export function detectZure({ notes, events, keyEvents, isHead, isTail }: Prepare
     const scratch = group.some((e) => e.notes.some((i) => notes[i]!.lane === 0));
     if (group.length <= 3 && !hold && !scratch) for (const e of group) for (const i of e.notes) if (notes[i]!.lane > 0) out[i] = 1;
     x = y;
+  }
+  return out;
+}
+
+/** ハネ: 16 分に乗らない位置を含み、長い間隔と短い間隔が交互に続く鍵盤（シャッフル・12 分や 24 分の混ざる刻み） */
+export function detectHane({ notes, events, keyEvents }: Prepared): number[] {
+  const out = notes.map(() => 0);
+  const ev = (x: number) => events[keyEvents[x]!]!;
+  const off = keyEvents.map((_, x) => Math.abs(ev(x).abs / SIXTEENTH - Math.round(ev(x).abs / SIXTEENTH)) * SIXTEENTH >= 0.6);
+  const gaps = keyEvents.slice(1).map((_, x) => ev(x + 1).ms - ev(x).ms);
+  /** 間隔 x と x+1 が長短の組なら、長い側が先で 1、後で -1 */
+  const swing = gaps.map((a, x) => {
+    const b = gaps[x + 1];
+    if (b === undefined) return 0;
+    const [s, l] = a < b ? [a, b] : [b, a];
+    if (s < HANE_SHORT_MIN || l > HANE_LONG_MAX || l / s < HANE_RATIO_MIN || l / s > HANE_RATIO_MAX) return 0;
+    return a > b ? 1 : -1;
+  });
+  for (let x = 0; x < keyEvents.length; x++) {
+    let [from, to] = [x, x];
+    while (from > 0 && x - from < HANE_REACH && gaps[from - 1]! < HANE_REST) from--;
+    while (to < keyEvents.length - 1 && to - x < HANE_REACH && gaps[to]! < HANE_REST) to++;
+    const swaps = swing.slice(from, to - 1).filter((v) => v !== 0).length;
+    const offShare = off.slice(from, to + 1).filter(Boolean).length / (to - from + 1);
+    if (swaps >= HANE_SWAPS && offShare >= HANE_OFF) for (const i of ev(x).notes) if (notes[i]!.lane > 0) out[i] = 1;
   }
   return out;
 }
