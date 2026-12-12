@@ -1,5 +1,5 @@
 /** 検出の版。同じ譜面でも結果が変わる変更をしたら上げる（保存した結果を作り直す目印） */
-export const DETECT_VERSION = 11;
+export const DETECT_VERSION = 12;
 
 export { analyzeChart, type ChartAnalysis } from "./analyze";
 export { BASELINE } from "./baseline";

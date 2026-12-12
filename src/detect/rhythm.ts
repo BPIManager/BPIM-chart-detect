@@ -138,3 +138,29 @@ export function detectMixed({ notes, events, keyEvents }: Prepared): number[] {
   }
   return out;
 }
+
+/** 高速乱打: 速いとみなす 16 分の間隔（ms）の上限・下限、鍵盤の散らばりを見る前後のイベント数と、必要な鍵盤の種類 */
+const SPEED_GAP = 76;
+const SPEED_GAP_MIN = 45;
+const SPEED_REACH = 6;
+const SPEED_LANES = 5;
+
+/** 高速乱打: BPM の速い曲で 16 分以上の間隔の打鍵が続き、多くの鍵盤に散らばる。速いほど重く数える */
+export function detectSpeed({ notes, events, keyEvents }: Prepared): number[] {
+  const out = notes.map(() => 0);
+  const ev = (x: number) => events[keyEvents[x]!]!;
+  // 遅い曲の 32 分の刻みは数えない（速さは BPM で決まる）
+  const fast = keyEvents.slice(1).map((_, x) => {
+    const g = ev(x + 1).ms - ev(x).ms;
+    return g <= SPEED_GAP && g >= SPEED_GAP_MIN && ev(x + 1).abs - ev(x).abs >= SIXTEENTH ? g : 0;
+  });
+  for (let x = 0; x < keyEvents.length; x++) {
+    const g = Math.max(fast[x - 1] ?? 0, fast[x] ?? 0);
+    if (g === 0) continue;
+    const lanes = new Set<number>();
+    for (let y = Math.max(0, x - SPEED_REACH); y <= Math.min(keyEvents.length - 1, x + SPEED_REACH); y++) for (const k of ev(y).keys) lanes.add(k);
+    if (lanes.size < SPEED_LANES) continue;
+    for (const i of ev(x).notes) if (notes[i]!.lane > 0) out[i] = SPEED_GAP / g;
+  }
+  return out;
+}

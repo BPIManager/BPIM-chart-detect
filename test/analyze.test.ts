@@ -206,8 +206,28 @@ describe("軸", () => {
     const notes = Array.from({ length: 12 }, (_, i) => [{ at: i * 16, lanes: [1] }, { at: i * 16 + 8, lanes: [[3, 5, 7, 4][i % 4]!] }]).flat();
     expect(hits(chart(notes, { bpm: 200 }), "axis")).toBe(12);
   });
+  it("8 分の同時押しの中で同じ鍵盤を叩き続け、相手の鍵盤が変わる並びを軸とする", () => {
+    const partners = [[1, 4, 6], [2, 5], [1, 5], [4], [2, 5], [1, 3, 5]];
+    expect(hits(chart(seq(repeat(partners, 2).map((p) => [...p, 7]), { step: 16 }), { bpm: 160 }), "axis")).toBe(12);
+  });
   it("トリルの片側は軸ではない", () => {
     expect(hits(chart(seq(repeat([1, 3], 12)), { bpm: 200 }), "axis")).toBe(0);
+  });
+});
+
+describe("高速乱打", () => {
+  const stream = seq(repeat([1, 4, 2, 6, 3, 7, 5], 4));
+  it("BPM 200 の 16 分の乱打を高速乱打とする", () => {
+    expect(hits(chart(stream, { bpm: 200 }), "speed")).toBe(28);
+  });
+  it("BPM 160 の 16 分の乱打は高速乱打ではない", () => {
+    expect(hits(chart(stream, { bpm: 160 }), "speed")).toBe(0);
+  });
+  it("遅い曲の 32 分の刻みは高速乱打ではない", () => {
+    expect(hits(chart(seq(repeat([1, 4, 2, 6, 3, 7, 5], 4), { step: 4 }), { bpm: 110 }), "speed")).toBe(0);
+  });
+  it("2 つの鍵盤の行き来は高速乱打ではない", () => {
+    expect(hits(chart(seq(repeat([1, 3], 14)), { bpm: 200 }), "speed")).toBe(0);
   });
 });
 

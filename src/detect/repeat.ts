@@ -98,14 +98,14 @@ const AXIS_OTHER_LANES = 3;
 /** 軸: 間に同じ鍵盤が入る割合の上限 */
 const AXIS_SAME_MAX = 0.8;
 
-/** 軸: 同じ鍵盤を 8 分や 4 分など一定の間隔で叩き続け、その間にほかの鍵盤が入る並び（縦連・トリルは除く） */
+/** 軸: 同じ鍵盤を 8 分や 4 分など一定の間隔で叩き続け、その間や同時押しでほかの鍵盤が変わっていく並び（縦連・トリルは除く） */
 export function detectAxis({ notes, events, keyEvents }: Prepared): number[] {
   const out = notes.map(() => 0);
   for (let lane = 1; lane <= 7; lane++) {
     const hits = keyEvents.filter((e) => events[e]!.keys.has(lane));
-    /** hits[k] と hits[k+1] の間に入る鍵盤。間に何もなければ null（縦連） */
+    /** hits[k] と hits[k+1] の間に入る鍵盤と、hits[k+1] で一緒に押す鍵盤。どちらもなければ null（縦連） */
     const between = hits.slice(1).map((e, k) => {
-      const inner = keyEvents.filter((x) => x > hits[k]! && x < e).flatMap((x) => [...events[x]!.keys]);
+      const inner = keyEvents.filter((x) => x > hits[k]! && x <= e).flatMap((x) => [...events[x]!.keys].filter((l) => l !== lane));
       return inner.length > 0 ? inner : null;
     });
     const gap = (k: number) => events[hits[k + 1]!]!.ms - events[hits[k]!]!.ms;
