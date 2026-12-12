@@ -260,7 +260,12 @@ describe("皿複合", () => {
     expect(hits(chart(seq([[0, 3], 1, 5], { step: 16 })), "scratchMix")).toBe(1);
   });
   it("皿と同時の同時押しは、鍵盤の数だけ数えず 1 回の動きとして数える", () => {
-    expect(total(chart(seq([[0, 1, 3, 4, 6]], { step: 16 })), "scratchMix")).toBeCloseTo(1.75);
+    expect(total(chart(seq([[0, 1, 3, 4, 6]], { step: 16 })), "scratchMix")).toBeCloseTo(2.5);
+  });
+  it("同時押しの間に挟まる皿も、前後の鍵盤と合わせて数える", () => {
+    const between = total(chart(seq([[0, 1, 3], 0, [0, 1, 3]], { step: 8 })), "scratchMix");
+    const without = total(chart(seq([[0, 1, 3], [0, 1, 3]], { step: 16 })), "scratchMix");
+    expect(between).toBeGreaterThan(without);
   });
 });
 

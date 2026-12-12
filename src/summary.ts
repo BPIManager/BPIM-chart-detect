@@ -62,6 +62,8 @@ const WIDE_RANK = 70;
 const SHARE_WEIGHT = 30;
 /** 山がなくても、曲全体の数がそのまま難しさになる要素。倍率を全小節の平均でも測る */
 const COUNTED: ReadonlySet<ElementId> = new Set(["scratch", "scratchMix"]);
+/** 全小節の平均の倍率は強い 8 小節の倍率より幅が広いので、この乗数で幅をそろえる（短く固まった譜面を負けさせない） */
+const MEAN_SCALE_POWER = 0.6;
 /** 皿複合の値が皿の値のこの倍数以上なら、皿のほとんどに鍵盤が付く譜面とみなす */
 const MIX_RATIO = 1.6;
 
@@ -138,7 +140,7 @@ export function summarizeChart(analysis: ChartAnalysis, baseline: Baseline = BAS
       scale: best((e) =>
         Math.max(
           scaleOf(topMean(analysis.values[e]), baseline.chart[e].top, e !== element),
-          COUNTED.has(e) ? scaleOf(mean(analysis.values[e]), baseline.chart[e].mean) : 0,
+          COUNTED.has(e) ? scaleOf(mean(analysis.values[e]), baseline.chart[e].mean) ** MEAN_SCALE_POWER : 0,
         ),
       ),
       share: Math.max(strongShare(r, r.map(() => 1)), WEIGHTED.has(element) ? strongShare(r, weights.map((w, i) => w * extremity(values[i]!, baseline.measure[element]))) : 0),
