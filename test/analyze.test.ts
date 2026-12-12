@@ -192,8 +192,32 @@ describe("ハネ", () => {
   it("付点 8 分と 16 分のように、16 分に乗る長短はハネではない", () => {
     expect(hits(chart(Array.from({ length: 32 }, (_, i) => ({ at: Math.floor(i / 2) * 32 + (i % 2) * 24, lanes: [(i % 7) + 1] }))), "hane")).toBe(0);
   });
+  it("8 分のあとに 3 連の詰めが来る並びはハネではない", () => {
+    const fill = Array.from({ length: 8 }, (_, k) => [0, 16, 32, 32 + 16 / 3, 32 + 32 / 3].map((p, j) => ({ at: Math.round(k * 64 + p), lanes: [j + 2] }))).flat();
+    expect(hits(chart(fill, { bpm: 160 }), "hane")).toBe(0);
+  });
   it("均等な 12 分の刻みはハネではない", () => {
     expect(hits(chart(Array.from({ length: 24 }, (_, i) => ({ at: (i * 32) / 3, lanes: [(i % 7) + 1] }))), "hane")).toBe(0);
+  });
+});
+
+describe("軸", () => {
+  it("同じ鍵盤を 8 分で叩き続け、間にほかの鍵盤が入る並びを軸とする", () => {
+    const notes = Array.from({ length: 12 }, (_, i) => [{ at: i * 16, lanes: [1] }, { at: i * 16 + 8, lanes: [[3, 5, 7, 4][i % 4]!] }]).flat();
+    expect(hits(chart(notes, { bpm: 200 }), "axis")).toBe(12);
+  });
+  it("トリルの片側は軸ではない", () => {
+    expect(hits(chart(seq(repeat([1, 3], 12)), { bpm: 200 }), "axis")).toBe(0);
+  });
+});
+
+describe("混フレ", () => {
+  it("16 分の裏と 12 分の裏が同じ 2 拍に混ざる所を混フレとする", () => {
+    const beat = (b: number) => [0, 8, 24, 32 / 3, 64 / 3].map((p, j) => ({ at: Math.round(b * 32 + p), lanes: [j + 1] }));
+    expect(hits(chart(Array.from({ length: 8 }, (_, b) => beat(b)).flat()), "mixed")).toBeGreaterThan(20);
+  });
+  it("16 分だけの刻みは混フレではない", () => {
+    expect(hits(chart(seq(repeat([1, 2, 3, 4, 5, 6, 7], 6))), "mixed")).toBe(0);
   });
 });
 

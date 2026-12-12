@@ -7,6 +7,7 @@ export const ELEMENTS = [
   "scratch",
   "scratchMix",
   "jack",
+  "axis",
   "trill",
   "denim",
   "stairs",
@@ -17,6 +18,7 @@ export const ELEMENTS = [
   "chargeStagger",
   "zure",
   "hane",
+  "mixed",
   "delay",
   "soflan",
 ] as const;
@@ -32,6 +34,7 @@ export const ELEMENT_LABELS: Record<ElementId, string> = {
   scratch: "皿",
   scratchMix: "皿複合",
   jack: "縦連",
+  axis: "軸",
   trill: "トリル",
   denim: "二重トリル・デニム",
   stairs: "階段",
@@ -42,6 +45,7 @@ export const ELEMENT_LABELS: Record<ElementId, string> = {
   chargeStagger: "CN：時間差",
   zure: "ズレ",
   hane: "ハネ",
+  mixed: "混フレ",
   delay: "ディレイ",
   soflan: "ソフラン",
 };
@@ -53,7 +57,7 @@ export const CHART_ELEMENTS = ELEMENTS.filter((e) => !["chargeMix", "chargeMulti
 export const NOTE_ELEMENTS = ELEMENTS.filter((e) => !["density", "peak", "soflan"].includes(e));
 
 /** 出る小節が限られる要素。強さの順位は、その要素がある小節の中で付ける */
-export const SPARSE_ELEMENTS: ReadonlySet<ElementId> = new Set(["jack", "charge", "chargeMix", "chargeMulti", "chargeStagger", "hane"]);
+export const SPARSE_ELEMENTS: ReadonlySet<ElementId> = new Set(["jack", "charge", "chargeMix", "chargeMulti", "chargeStagger", "hane", "mixed"]);
 
 /**
  * 鍵盤の並び替え（RANDOM）で変わる要素。

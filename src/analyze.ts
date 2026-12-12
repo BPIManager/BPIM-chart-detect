@@ -1,7 +1,7 @@
 import { detectCharge } from "./detect/charge";
 import { detectChord, detectDenim, detectGachi, detectSway } from "./detect/chord";
-import { detectJack, detectTrill } from "./detect/repeat";
-import { detectDelay, detectHane, detectZure } from "./detect/rhythm";
+import { detectAxis, detectJack, detectTrill } from "./detect/repeat";
+import { detectDelay, detectHane, detectMixed, detectZure } from "./detect/rhythm";
 import { detectScratch } from "./detect/scratch";
 import { detectSoflan } from "./detect/soflan";
 import { detectStairs } from "./detect/stairs";
@@ -88,6 +88,8 @@ function detectPresses(p: Prepared) {
     gachi,
     ...detectScratch(p),
     jack: detectJack(p),
+    // トリルとしてすでに数えたノーツは、軸に数えない
+    axis: detectAxis(p).map((v, i) => (trill[i]! > 0 ? 0 : v)),
     // 二重階段や二重トリルとしてすでに数えたノーツは、トリルに数えない
     trill: trill.map((v, i) => (doubleStairs[i]! > 0 || denim[i]! > 0 ? 0 : v)),
     denim: denim.map((v, i) => (doubleStairs[i]! > 0 ? 0 : v)),
@@ -96,6 +98,7 @@ function detectPresses(p: Prepared) {
     zure,
     // ズレ・ディレイとして数えたノーツは、ハネに数えない
     hane: detectHane(p).map((v, i) => (zure[i]! > 0 || delay[i]! > 0 ? 0 : v)),
+    mixed: detectMixed(p),
     delay,
   };
 }

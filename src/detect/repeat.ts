@@ -89,3 +89,39 @@ export function detectTrill({ notes, events, eventOf, keyEvents }: Prepared): nu
     return g === undefined ? 0 : Math.min(TRILL_WEIGHT_MAX, 110 / Math.max(g, 40));
   });
 }
+
+/** 軸: 同じ間隔とみなす、間隔のずれの上限（割合）・間隔の上限（ms）・続く打数・間に入る鍵盤の種類の下限 */
+const AXIS_DRIFT = 0.08;
+const AXIS_GAP_MAX = 240;
+const AXIS_RUN = 10;
+const AXIS_OTHER_LANES = 3;
+/** 軸: 間に同じ鍵盤が入る割合の上限 */
+const AXIS_SAME_MAX = 0.8;
+
+/** 軸: 同じ鍵盤を 8 分や 4 分など一定の間隔で叩き続け、その間にほかの鍵盤が入る並び（縦連・トリルは除く） */
+export function detectAxis({ notes, events, keyEvents }: Prepared): number[] {
+  const out = notes.map(() => 0);
+  for (let lane = 1; lane <= 7; lane++) {
+    const hits = keyEvents.filter((e) => events[e]!.keys.has(lane));
+    /** hits[k] と hits[k+1] の間に入る鍵盤。間に何もなければ null（縦連） */
+    const between = hits.slice(1).map((e, k) => {
+      const inner = keyEvents.filter((x) => x > hits[k]! && x < e).flatMap((x) => [...events[x]!.keys]);
+      return inner.length > 0 ? inner : null;
+    });
+    const gap = (k: number) => events[hits[k + 1]!]!.ms - events[hits[k]!]!.ms;
+    for (let k = 0; k < hits.length - 1; k++) {
+      if (!between[k] || gap(k) > AXIS_GAP_MAX) continue;
+      let j = k;
+      while (j + 1 < hits.length - 1 && between[j + 1] && Math.abs(gap(j + 1) - gap(k)) <= gap(k) * AXIS_DRIFT) j++;
+      const slots = between.slice(k, j + 1).map((b) => b!.filter((l) => l !== lane));
+      const others = new Set(slots.flat());
+      // 間に入る鍵盤がいつも同じなら、トリルの片側なので軸ではない
+      const top = Math.max(...[...others].map((l) => slots.filter((s) => s.includes(l)).length));
+      if (j - k + 2 >= AXIS_RUN && others.size >= AXIS_OTHER_LANES && top <= slots.length * AXIS_SAME_MAX) {
+        for (let q = k; q <= j + 1; q++) for (const i of events[hits[q]!]!.notes) if (notes[i]!.lane === lane) out[i] = 1;
+      }
+      k = j;
+    }
+  }
+  return out;
+}
