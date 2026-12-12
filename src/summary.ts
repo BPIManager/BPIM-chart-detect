@@ -29,6 +29,8 @@ export type ElementSummary = {
   strength: number;
   /** 全小節の平均を、☆12 の譜面と比べた位置（0〜100） */
   average: number;
+  /** 強い 8 小節の平均が、☆12 の譜面の上位 10% の値の何倍か。位置が 100 で頭打ちになる上位どうしを比べるのに使う */
+  scale: number;
   /** 強い小節の割合（0〜1）。WEIGHTED の要素では、密度が高くとくに強い小節を重く数える */
   share: number;
   /** この譜面の主な要素か（最大 3 つ） */
@@ -38,6 +40,8 @@ export type ElementSummary = {
 };
 
 const TOP_MEASURES = 8;
+/** 倍率の基準にする、☆12 の譜面の中での位置 */
+const SCALE_CUT = 0.9;
 const CHART_CUTS = 200;
 const MEASURE_CUTS = 100;
 const MAIN_MAX = 3;
@@ -94,6 +98,12 @@ function extremity(value: number, cuts: Cuts): number {
   return usual > 0 ? Math.min(EXTREME_MAX, Math.max(1, Math.sqrt(value / usual))) : 1;
 }
 
+/** 値が、基準の上位 10% の値の何倍か */
+function scaleOf(value: number, cuts: Cuts): number {
+  const cut = cuts[Math.floor(SCALE_CUT * cuts.length) - 1] ?? 0;
+  return cut > 0 ? Number((value / cut).toFixed(3)) : 0;
+}
+
 /** 強い小節の割合 */
 function strongShare(ranks: readonly number[], weights: readonly number[]): number {
   const total = weights.reduce((s, w) => s + w, 0);
@@ -112,6 +122,7 @@ export function summarizeChart(analysis: ChartAnalysis, baseline: Baseline = BAS
       element,
       strength: at(baseline.chart[element].top, topMean(values)),
       average: at(baseline.chart[element].mean, mean(values)),
+      scale: scaleOf(topMean(values), baseline.chart[element].top),
       share: Math.max(strongShare(r, r.map(() => 1)), WEIGHTED.has(element) ? strongShare(r, weights.map((w, i) => w * extremity(values[i]!, baseline.measure[element]))) : 0),
       main: false,
       sections: strongRuns(r)
