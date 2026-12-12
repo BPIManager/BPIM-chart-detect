@@ -139,3 +139,31 @@ export function detectSpeed({ notes, events, keyEvents }: Prepared): number[] {
   }
   return out;
 }
+
+/** 中速乱打: 16 分の間隔（ms）の範囲（BPM 140〜165 ほど）、続く 16 分の数の下限、鍵盤の種類の下限 */
+const MID_GAP_MIN = 88;
+const MID_GAP_MAX = 110;
+const MID_RUN = 16;
+const MID_LANES = 5;
+
+/** 中速乱打: 中くらいの BPM で、16 分の打鍵が一定のペースで途切れずに続き、多くの鍵盤に散らばる */
+export function detectMidSpeed({ notes, events, keyEvents }: Prepared): number[] {
+  const out = notes.map(() => 0);
+  const ev = (x: number) => events[keyEvents[x]!]!;
+  const steady = (x: number) => {
+    const g = ev(x + 1).ms - ev(x).ms;
+    return ev(x + 1).abs - ev(x).abs === SIXTEENTH && g >= MID_GAP_MIN && g <= MID_GAP_MAX;
+  };
+  for (let x = 0; x < keyEvents.length - 1; x++) {
+    if (!steady(x)) continue;
+    let y = x;
+    while (y + 1 < keyEvents.length - 1 && steady(y + 1)) y++;
+    const lanes = new Set<number>();
+    for (let z = x; z <= y + 1; z++) for (const k of ev(z).keys) lanes.add(k);
+    if (y - x + 2 >= MID_RUN && lanes.size >= MID_LANES) {
+      for (let z = x; z <= y + 1; z++) for (const i of ev(z).notes) if (notes[i]!.lane > 0) out[i] = 1;
+    }
+    x = y;
+  }
+  return out;
+}

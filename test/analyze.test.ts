@@ -183,6 +183,19 @@ describe("24 分の刻み", () => {
   });
 });
 
+describe("中速乱打", () => {
+  const stream = seq(repeat([1, 4, 2, 6, 3, 7, 5, 2], 3));
+  it("BPM 150 の 16 分が途切れずに続く乱打を中速乱打とする", () => {
+    expect(hits(chart(stream, { bpm: 150 }), "midSpeed")).toBe(24);
+  });
+  it("BPM 200 の 16 分は中速乱打ではない", () => {
+    expect(hits(chart(stream, { bpm: 200 }), "midSpeed")).toBe(0);
+  });
+  it("8 分が混ざって途切れる刻みは中速乱打ではない", () => {
+    expect(hits(chart(seq(repeat([1, 4, 2, 6, 3, 7, 5, 2], 3), { step: 12 }), { bpm: 150 }), "midSpeed")).toBe(0);
+  });
+});
+
 describe("ズレ・ハネ", () => {
   /** 8 分を 2:1 に分けた刻み（シャッフル） */
   const shuffle = (long: number) => chart(Array.from({ length: 32 }, (_, i) => ({ at: Math.floor(i / 2) * 16 + (i % 2) * long, lanes: [(i % 7) + 1] })), { bpm: 150 });

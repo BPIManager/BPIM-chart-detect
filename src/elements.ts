@@ -2,6 +2,7 @@
 export const ELEMENTS = [
   "density",
   "speed",
+  "midSpeed",
   "peak",
   "chord",
   "gachi",
@@ -28,6 +29,7 @@ export type ElementId = (typeof ELEMENTS)[number];
 export const ELEMENT_LABELS: Record<ElementId, string> = {
   density: "物量",
   speed: "高速乱打",
+  midSpeed: "中速乱打",
   peak: "ピーク",
   chord: "同時押し",
   gachi: "ガチ押し",
@@ -55,7 +57,7 @@ export const CHART_ELEMENTS = ELEMENTS.filter((e) => !["chargeMix", "chargeMulti
 export const NOTE_ELEMENTS = ELEMENTS.filter((e) => !["density", "peak", "soflan"].includes(e));
 
 /** 出る小節が限られる要素。強さの順位は、その要素がある小節の中で付ける */
-export const SPARSE_ELEMENTS: ReadonlySet<ElementId> = new Set(["jack", "charge", "chargeMix", "chargeMulti", "chargeStagger", "speed"]);
+export const SPARSE_ELEMENTS: ReadonlySet<ElementId> = new Set(["jack", "charge", "chargeMix", "chargeMulti", "chargeStagger", "speed", "midSpeed"]);
 
 /**
  * 鍵盤の並び替え（RANDOM）で変わる要素。
